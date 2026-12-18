@@ -1,0 +1,438 @@
+{
+  "version": 1,
+  "author": "alk43",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -110,
+      "left": 120,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-ds18b20",
+      "id": "ds",
+      "top": -110,
+      "left": 220,
+      "attrs": {}
+    },
+    {
+      "type": "board-bh1750",
+      "id": "bh",
+      "top": -110,
+      "left": 320,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soil",
+      "top": -110,
+      "left": 420,
+      "attrs": {
+        "label": "soil (емність. датчик)"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "mq",
+      "top": -110,
+      "left": 520,
+      "attrs": {
+        "label": "MQ-135 (імітація)"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "press",
+      "top": 110,
+      "left": 420,
+      "attrs": {
+        "label": "тиск насоса"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "cur",
+      "top": 110,
+      "left": 520,
+      "attrs": {
+        "label": "струм"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "winfb",
+      "top": 110,
+      "left": 620,
+      "attrs": {
+        "label": "положення вікна"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "rl_pump",
+      "top": 230,
+      "left": 120,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "rl_heat",
+      "top": 230,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo",
+      "top": 230,
+      "left": 420,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_fan",
+      "top": 250,
+      "left": 560,
+      "attrs": {
+        "color": "blue",
+        "label": "вентилятор PWM"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_grow",
+      "top": 250,
+      "left": 620,
+      "attrs": {
+        "color": "magenta",
+        "label": "фітолампа PWM"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      ""
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      ""
+    ],
+    [
+      "dht:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "dht:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "ds:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "ds:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "bh:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "bh:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "dht:SDA",
+      "esp:D15",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "ds:DQ",
+      "esp:D4",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "bh:SDA",
+      "esp:D21",
+      "blue",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "bh:SCL",
+      "esp:D22",
+      "orange",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "soil:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "soil:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "soil:SIG",
+      "esp:D34",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mq:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mq:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "mq:SIG",
+      "esp:D35",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "press:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "press:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "press:SIG",
+      "esp:D32",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "cur:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "cur:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "cur:SIG",
+      "esp:VP",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "winfb:VCC",
+      "esp:3V3",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "winfb:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "winfb:SIG",
+      "esp:D33",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rl_pump:VCC",
+      "esp:VIN",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rl_pump:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rl_pump:IN",
+      "esp:D26",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rl_heat:VCC",
+      "esp:VIN",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rl_heat:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "rl_heat:IN",
+      "esp:D14",
+      "green",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servo:V+",
+      "esp:VIN",
+      "red",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servo:GND",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "servo:PWM",
+      "esp:D13",
+      "orange",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "led_fan:A",
+      "esp:D25",
+      "blue",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "led_fan:C",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "led_grow:A",
+      "esp:D27",
+      "magenta",
+      [
+        "v0"
+      ]
+    ],
+    [
+      "led_grow:C",
+      "esp:GND.1",
+      "black",
+      [
+        "v0"
+      ]
+    ]
+  ],
+  "dependencies": {}
+}

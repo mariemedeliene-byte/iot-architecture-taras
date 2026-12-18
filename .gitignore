@@ -1,0 +1,16 @@
+# Секрети: Wi-Fi, брокер, сертифікати
+secrets.h
+.env
+certs/
+*.key
+*.csr
+*.srl
+passwd
+
+# Python
+__pycache__/
+*.pyc
+
+# Резервні копії
+*.bak*
+*.zip
