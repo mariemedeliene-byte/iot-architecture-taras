@@ -1,0 +1,326 @@
+// greenhouse.rules - openHAB 3.x, Rules DSL.
+// ВАЖЛИВО про "машинне навчання": нижче реалізовано статистичні адаптивні алгоритми
+// (ковзні середні, відхилення від історії InfluxDB, z-оцінка, корекція уставки).
+// Це не нейромережа; назва "адаптивне/навчальне" означає підлаштування під історичні дані.
+import java.time.ZonedDateTime
+
+// ---------- Параметри (за потреби змінюються тут) ----------
+val Number PUMP_FLOW_L_PER_MIN = 2.0       // продуктивність насоса, л/хв
+val Number SUPPLY_VOLTAGE_V    = 12.0      // напруга живлення актуаторів, В
+val Number RAIN_SKIP_PROB      = 60        // не поливати, якщо ймовірність опадів >= 60 %
+val Number ANOMALY_SIGMA       = 3.0       // поріг z-оцінки
+
+var Timer irrigationTimer = null
+var Number lastAnomalyAlert = 0            // мітка часу (мс) останнього сповіщення
+
+// ===================== Ініціалізація =====================
+rule "Greenhouse: ініціалізація значень за замовчуванням"
+when
+    System started
+then
+    if (Greenhouse_Phase.state == NULL || Greenhouse_Phase.state == UNDEF) Greenhouse_Phase.postUpdate("Vegetative")
+    if (Greenhouse_AutoEnabled.state == NULL || Greenhouse_AutoEnabled.state == UNDEF) Greenhouse_AutoEnabled.postUpdate(ON)
+    if (Greenhouse_WaterToday.state == NULL || Greenhouse_WaterToday.state == UNDEF) Greenhouse_WaterToday.postUpdate(0)
+    if (Greenhouse_EnergyToday.state == NULL || Greenhouse_EnergyToday.state == UNDEF) Greenhouse_EnergyToday.postUpdate(0)
+    if (Greenhouse_WaterTotal.state == NULL || Greenhouse_WaterTotal.state == UNDEF) Greenhouse_WaterTotal.postUpdate(0)
+    if (Greenhouse_EnergyTotal.state == NULL || Greenhouse_EnergyTotal.state == UNDEF) Greenhouse_EnergyTotal.postUpdate(0)
+    logInfo("greenhouse", "Правила теплиці запущено")
+end
+
+// ===================== Розрахункові значення =====================
+rule "Greenhouse: точка роси та VPD"
+when
+    Item Greenhouse_AirTemp changed or
+    Item Greenhouse_AirHum changed
+then
+    if (Greenhouse_AirTemp.state == NULL || Greenhouse_AirHum.state == NULL || Greenhouse_AirTemp.state == UNDEF || Greenhouse_AirHum.state == UNDEF) return;
+    val double t  = (Greenhouse_AirTemp.state as Number).doubleValue
+    val double rh = (Greenhouse_AirHum.state as Number).doubleValue
+    if (rh <= 0) return
+    // Формула Магнуса
+    val double a = 17.62
+    val double b = 243.12
+    val double gamma = Math.log(rh / 100.0) + (a * t) / (b + t)
+    val double dew = (b * gamma) / (a - gamma)
+    Greenhouse_DewPoint.postUpdate(dew)
+    // VPD (кПа) = SVP * (1 - RH/100), SVP = 0.6108 * exp(17.27 t / (t + 237.3))
+    val double svp = 0.6108 * Math.exp(17.27 * t / (t + 237.3))
+    Greenhouse_VPD.postUpdate(svp * (1.0 - rh / 100.0))
+end
+
+rule "Greenhouse: облік енергії (щохвилини)"
+when
+    Time cron "0 * * * * ?"
+then
+    if (Greenhouse_Current.state == NULL || Greenhouse_Current.state == UNDEF) return;
+    val double amps = (Greenhouse_Current.state as Number).doubleValue
+    val double kwh = amps * SUPPLY_VOLTAGE_V.doubleValue / 1000.0 / 60.0
+    Greenhouse_EnergyToday.postUpdate((Greenhouse_EnergyToday.state as Number).doubleValue + kwh)
+    Greenhouse_EnergyTotal.postUpdate((Greenhouse_EnergyTotal.state as Number).doubleValue + kwh)
+end
+
+rule "Greenhouse: скидання добових лічильників"
+when
+    Time cron "0 0 0 * * ?"
+then
+    Greenhouse_WaterToday.postUpdate(0)
+    Greenhouse_EnergyToday.postUpdate(0)
+end
+
+// ===================== Адаптивне керування кліматом =====================
+// Цільова температура залежить від фази росту та часу доби. Додатково уставка
+// коригується на основі історії: якщо середня за добу температура відхиляється
+// від цілі більше ніж на 2 градуси, крок корекції 0.5 градуса (обмежено +-2).
+rule "Greenhouse: адаптивний клімат"
+when
+    Time cron "0 0/5 * * * ?"
+then
+    if (Greenhouse_AutoEnabled.state != ON) return;
+    if (Greenhouse_AirTemp.state == NULL || Greenhouse_AirTemp.state == UNDEF) return;
+    if (Greenhouse_Alarm.state.toString.startsWith("EMERGENCY")) return;
+
+    var double day = 24.0
+    var double night = 18.0
+    switch (Greenhouse_Phase.state.toString) {
+        case "Seedling":   { day = 25.0; night = 21.0 }
+        case "Vegetative": { day = 24.0; night = 18.0 }
+        case "Flowering":  { day = 22.0; night = 17.0 }
+    }
+    val boolean isDay = (Astro_SunElevation.state != NULL && (Astro_SunElevation.state as Number).doubleValue > 0)
+    var double target = if (isDay) day else night
+
+    // Адаптація за історією InfluxDB
+    val hist = Greenhouse_AirTemp.averageSince(now.minusDays(1), "influxdb")
+    if (hist !== null) {
+        val double dev = (hist as Number).doubleValue - target
+        if (dev > 2.0)  target = target - Math.min(2.0, (dev - 2.0) * 0.5 + 0.5)
+        if (dev < -2.0) target = target + Math.min(2.0, (-dev - 2.0) * 0.5 + 0.5)
+    }
+    Greenhouse_ClimateTarget.postUpdate(target)
+    Greenhouse_HeaterSet.sendCommand(target - 1.0)       // нагрівач вмикається нижче цілі на 1 градус
+
+    val double t = (Greenhouse_AirTemp.state as Number).doubleValue
+    val double err = t - target
+    // Вентилятор: пропорційне керування, мінімум 15 % для циркуляції
+    var int fan = 15
+    if (err > 0) fan = Math.min(100, 15 + (err * 20.0).intValue)
+    Greenhouse_Fan.sendCommand(fan)
+
+    // Координація: вікно відкривається лише коли нагрівач вимкнений
+    if (err > 2.0 && Greenhouse_Heater.state != ON) {
+        Greenhouse_Window.sendCommand(Math.min(100, 30 + (err * 15.0).intValue))
+    } else if (err < 0.5 || Greenhouse_Heater.state == ON) {
+        Greenhouse_Window.sendCommand(0)
+    }
+    // Висока вологість: додатково провітрювати
+    if (Greenhouse_AirHum.state != NULL && (Greenhouse_AirHum.state as Number).doubleValue > 85.0 && Greenhouse_Heater.state != ON) {
+        Greenhouse_Window.sendCommand(40)
+        Greenhouse_Fan.sendCommand(Math.max(fan, 50))
+    }
+end
+
+// ===================== Прогноз потреби в поливі =====================
+// Поріг вологості ґрунту залежить від фази росту та температури; полив пропускається,
+// якщо в прогнозі погоди ймовірні опади, і не виконується вночі та за аварії.
+rule "Greenhouse: прогнозований полив"
+when
+    Time cron "0 0/10 * * * ?"
+then
+    if (Greenhouse_AutoEnabled.state != ON) return;
+    if (Greenhouse_SoilMoisture.state == NULL || Greenhouse_SoilMoisture.state == UNDEF) return;
+    if (Greenhouse_Alarm.state.toString.startsWith("EMERGENCY")) return;
+    if (Greenhouse_Pump.state == ON) return;
+
+    var double threshold = 40.0
+    switch (Greenhouse_Phase.state.toString) {
+        case "Seedling":   threshold = 55.0
+        case "Vegetative": threshold = 45.0
+        case "Flowering":  threshold = 40.0
+    }
+    // Спекотно: підвищити поріг
+    if (Greenhouse_AirTemp.state != NULL && (Greenhouse_AirTemp.state as Number).doubleValue > 28.0) threshold = threshold + 5.0
+    // Тренд: якщо ґрунт висихає швидко (падіння за 3 год > 10 %), підвищити поріг
+    val old = Greenhouse_SoilMoisture.historicState(now.minusHours(3), "influxdb")
+    val double soil = (Greenhouse_SoilMoisture.state as Number).doubleValue
+    if (old !== null && ((old.state as Number).doubleValue - soil) > 10.0) threshold = threshold + 5.0
+
+    var double rainProb = 0.0
+    if (Weather_RainProb.state != NULL && Weather_RainProb.state != UNDEF) rainProb = (Weather_RainProb.state as Number).doubleValue
+    val boolean night = (Astro_SunElevation.state != NULL && (Astro_SunElevation.state as Number).doubleValue < -6)
+
+    if (soil < threshold && rainProb < RAIN_SKIP_PROB.doubleValue && !night) {
+        // Тривалість поливу пропорційна дефіциту: 10 с на кожен відсоток, 20..90 с
+        val int seconds = Math.max(20, Math.min(90, ((threshold - soil) * 10.0).intValue))
+        logInfo("greenhouse", "Полив: ґрунт {} % < {} %, {} с", soil, threshold, seconds)
+        Greenhouse_Pump.sendCommand(ON)
+        irrigationTimer = createTimer(now.plusSeconds(seconds), [|
+            Greenhouse_Pump.sendCommand(OFF)
+            val double litres = seconds * PUMP_FLOW_L_PER_MIN.doubleValue / 60.0
+            Greenhouse_WaterToday.postUpdate((Greenhouse_WaterToday.state as Number).doubleValue + litres)
+            Greenhouse_WaterTotal.postUpdate((Greenhouse_WaterTotal.state as Number).doubleValue + litres)
+            getActions("telegram", "telegram:telegramBot:gh").sendTelegram("Полив завершено: " + seconds + " с, ~" + String::format("%.2f", litres) + " л")
+            irrigationTimer = null
+        ])
+    } else if (soil < threshold && rainProb >= RAIN_SKIP_PROB.doubleValue) {
+        logInfo("greenhouse", "Полив пропущено: прогноз опадів {} %", rainProb)
+    }
+end
+
+// Підстраховка: якщо вузол сам вимкнув насос (аварія), скасувати таймер
+rule "Greenhouse: насос вимкнено вузлом"
+when
+    Item Greenhouse_Pump changed to OFF
+then
+    if (irrigationTimer !== null) {
+        irrigationTimer.cancel()
+        irrigationTimer = null
+    }
+end
+
+// ===================== Оптимізація освітлення за фазою росту =====================
+rule "Greenhouse: освітлення за фазою"
+when
+    Time cron "0 0/5 * * * ?"
+then
+    if (Greenhouse_AutoEnabled.state != ON) return;
+    if (Greenhouse_Alarm.state.toString.startsWith("EMERGENCY")) return;
+    var int photoHours = 16
+    var double targetLux = 15000.0
+    switch (Greenhouse_Phase.state.toString) {
+        case "Seedling":   { photoHours = 18; targetLux = 10000.0 }
+        case "Vegetative": { photoHours = 16; targetLux = 15000.0 }
+        case "Flowering":  { photoHours = 12; targetLux = 20000.0 }
+    }
+    Greenhouse_PhotoHours.postUpdate(photoHours)
+
+    // Світловий день починається зі світанку (Astro) і триває photoHours
+    if (Astro_SunRise.state == NULL || Astro_SunRise.state == UNDEF || Greenhouse_Light.state == NULL || Greenhouse_Light.state == UNDEF) return;
+    val ZonedDateTime start = (Astro_SunRise.state as DateTimeType).zonedDateTime
+    val ZonedDateTime end = start.plusHours(photoHours)
+    val ZonedDateTime n = ZonedDateTime.now()
+    if (n.isBefore(start) || n.isAfter(end)) {
+        Greenhouse_GrowLight.sendCommand(0)
+        return;
+    }
+    // Догрівання світлом до цільової освітленості (враховує поточне природне світло;
+    // датчик бачить і лампу, тому використовується повільна корекція кроком 10 %)
+    val double lux = (Greenhouse_Light.state as Number).doubleValue
+    var int level = 0
+    if (Greenhouse_GrowLight.state != NULL) level = (Greenhouse_GrowLight.state as Number).intValue
+    if (lux < targetLux * 0.9) level = Math.min(100, level + 10)
+    else if (lux > targetLux * 1.1) level = Math.max(0, level - 10)
+    Greenhouse_GrowLight.sendCommand(level)
+end
+
+// ===================== Детекція аномалій =====================
+// z-оцінка відносно історії за 7 діб (InfluxDB). Сповіщення не частіше ніж раз на 30 хв.
+rule "Greenhouse: детекція аномалій"
+when
+    Time cron "0 0/2 * * * ?"
+then
+    gAnomaly.members.forEach [ item |
+        if (item.state != NULL && item.state != UNDEF) {
+            val avg = item.averageSince(now.minusDays(7), "influxdb")
+            val sd = item.deviationSince(now.minusDays(7), "influxdb")
+            if (avg !== null && sd !== null) {
+                val double sigma = Math.max((sd as Number).doubleValue, 0.5)      // нижня межа, щоб уникнути ділення на ~0
+                val double z = ((item.state as Number).doubleValue - (avg as Number).doubleValue) / sigma
+                if (Math.abs(z) > ANOMALY_SIGMA.doubleValue && (now.millis - lastAnomalyAlert) > 1800000) {
+                    lastAnomalyAlert = now.millis
+                    val msg = "Аномалія: " + item.label + " = " + item.state + " (z=" + String::format("%.1f", z) + ")"
+                    logWarn("greenhouse", msg)
+                    getActions("telegram", "telegram:telegramBot:gh").sendTelegram(msg)
+                }
+            }
+        }
+    ]
+end
+
+// ===================== Аварії та доступність пристроїв =====================
+rule "Greenhouse: аварійне повідомлення вузла"
+when
+    Item Greenhouse_Alarm changed
+then
+    val s = Greenhouse_Alarm.state.toString
+    if (s == "NULL" || s == "UNDEF") return;
+    getActions("telegram", "telegram:telegramBot:gh").sendTelegram("Теплиця: " + s)
+    if (s.startsWith("EMERGENCY")) {
+        // Координація: блокуємо автоматику, поки оператор не скине аварію
+        Greenhouse_AutoEnabled.postUpdate(OFF)
+        if (irrigationTimer !== null) { irrigationTimer.cancel(); irrigationTimer = null }
+    }
+    if (s.startsWith("OK")) Greenhouse_AutoEnabled.postUpdate(ON)
+end
+
+rule "Greenhouse: ESP32 не відповідає"
+when
+    Item Net_ESP32_Online changed to OFF or
+    Item Greenhouse_NodeStatus changed to offline
+then
+    // Затримка 2 хв, щоб не реагувати на короткі обриви
+    createTimer(now.plusMinutes(2), [|
+        if (Net_ESP32_Online.state == OFF || Greenhouse_NodeStatus.state.toString == "offline")
+            getActions("telegram", "telegram:telegramBot:gh").sendTelegram("ESP32 теплиці недоступний понад 2 хв. Вузол працює за локальним резервним алгоритмом.")
+    ])
+end
+
+rule "Greenhouse: відмова датчиків"
+when
+    Item Diag_Faulty changed
+then
+    if (Diag_Faulty.state != NULL && (Diag_Faulty.state as Number).intValue > 0)
+        getActions("telegram", "telegram:telegramBot:gh").sendTelegram("Датчиків у відмові: " + Diag_Faulty.state)
+end
+
+rule "Greenhouse: слабкий Wi-Fi"
+when
+    Item Diag_RSSI changed
+then
+    if (Diag_RSSI.state != NULL && (Diag_RSSI.state as Number).intValue < -80)
+        logWarn("greenhouse", "Слабкий сигнал Wi-Fi: {} dBm", Diag_RSSI.state)
+end
+
+// ===================== Керування через Telegram =====================
+rule "Greenhouse: команди Telegram"
+when
+    Item Telegram_LastMessage received update
+then
+    val txt = Telegram_LastMessage.state.toString.trim.toLowerCase
+    val tg = getActions("telegram", "telegram:telegramBot:gh")
+    if (txt == "/status") {
+        tg.sendTelegram("Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
+            "\nҐрунт: " + Greenhouse_SoilMoisture.state + ", " + Greenhouse_SoilTemp.state +
+            "\nСвітло: " + Greenhouse_Light.state + ", CO2: " + Greenhouse_AirQ.state +
+            "\nФаза: " + Greenhouse_Phase.state + ", автоматика: " + Greenhouse_AutoEnabled.state)
+    } else if (txt == "/pump_on") {
+        Greenhouse_Pump.sendCommand(ON)
+        tg.sendTelegram("Насос увімкнено (вузол сам вимкне за лімітом часу)")
+    } else if (txt == "/pump_off") {
+        Greenhouse_Pump.sendCommand(OFF)
+        tg.sendTelegram("Насос вимкнено")
+    } else if (txt == "/stop") {
+        Greenhouse_CmdEmergency.sendCommand("STOP")
+        tg.sendTelegram("Аварійну зупинку надіслано")
+    } else if (txt == "/reset") {
+        Greenhouse_CmdReset.sendCommand("RESET")
+        tg.sendTelegram("Скидання аварії надіслано")
+    } else if (txt.startsWith("/phase ")) {
+        val p = txt.substring(7)
+        if (p == "seedling")        Greenhouse_Phase.postUpdate("Seedling")
+        else if (p == "vegetative") Greenhouse_Phase.postUpdate("Vegetative")
+        else if (p == "flowering")  Greenhouse_Phase.postUpdate("Flowering")
+        else tg.sendTelegram("Фази: seedling, vegetative, flowering")
+    } else if (txt == "/help") {
+        tg.sendTelegram("/status, /pump_on, /pump_off, /stop, /reset, /phase <seedling|vegetative|flowering>")
+    }
+end
+
+// ===================== Експорт CSV для агрономічного аналізу =====================
+// Скрипт scripts/export_csv.sh має бути дозволений у misc/exec.whitelist.
+rule "Greenhouse: щоденний експорт CSV"
+when
+    Time cron "0 55 23 * * ?"
+then
+    val out = executeCommandLine(java.time.Duration.ofSeconds(60), "/etc/openhab/scripts/export_csv.sh")
+    logInfo("greenhouse", "Експорт CSV: {}", out)
+end

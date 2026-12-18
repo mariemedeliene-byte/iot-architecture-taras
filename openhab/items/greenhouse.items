@@ -1,0 +1,67 @@
+// greenhouse.items - openHAB 3.x. Семантичні теги, одиниці, форматування, віртуальні items.
+
+// ===================== Групи =====================
+Group gGreenhouse        "Теплиця"                 <greenhouse> ["Location"]
+Group gClimate           "Клімат"                  (gGreenhouse) ["Equipment"]
+Group gSoil              "Ґрунт і полив"           (gGreenhouse) ["Equipment"]
+Group gActuators         "Актуатори"               (gGreenhouse) ["Equipment"]
+Group gPersist           "Збереження в InfluxDB"
+Group gAnomaly           "Датчики для детекції аномалій"
+
+// ===================== Датчики: клімат =====================
+Number:Temperature Greenhouse_AirTemp   "Температура повітря [%.1f %unit%]"  <temperature> (gClimate, gPersist, gAnomaly) ["Measurement","Temperature"] { channel="mqtt:topic:mosq:climate:airTemp", ga="TemperatureSensor", alexa="TemperatureSensor" }
+Number:Dimensionless Greenhouse_AirHum  "Вологість повітря [%.0f %unit%]"    <humidity>    (gClimate, gPersist, gAnomaly) ["Measurement","Humidity"]    { channel="mqtt:topic:mosq:climate:airHum", unit="%", ga="HumiditySensor", alexa="HumiditySensor" }
+Number:Illuminance Greenhouse_Light     "Освітленість [%.0f %unit%]"         <light>       (gClimate, gPersist, gAnomaly) ["Measurement","Light"]       { channel="mqtt:topic:mosq:climate:light" }
+Number             Greenhouse_AirQ      "Якість повітря, CO2 [%.0f ppm]"     <smoke>       (gClimate, gPersist, gAnomaly) ["Measurement","CO2"]         { channel="mqtt:topic:mosq:climate:airQ" }
+String             Greenhouse_Alarm     "Аварія [%s]"                        <alarm>       (gClimate)                     ["Alarm"]                     { channel="mqtt:topic:mosq:climate:alarm" }
+String             Greenhouse_NodeStatus "Вузол ESP32 [%s]"                  <network>     (gClimate)                     ["Status"]                    { channel="mqtt:topic:mosq:climate:nodeStatus" }
+
+// Діагностика вузла (розібрана трансформацією JSONPATH)
+Number             Diag_RSSI            "Wi-Fi RSSI [%d dBm]"                <network>     (gClimate, gPersist)           ["Measurement","Status"]      { channel="mqtt:topic:mosq:climate:rssi" }
+Number             Diag_Heap            "Вільна пам'ять [%d байт]"           <chip>        (gClimate)                                                   { channel="mqtt:topic:mosq:climate:heap" }
+Number             Diag_Uptime          "Час роботи [%d с]"                  <time>        (gClimate)                                                   { channel="mqtt:topic:mosq:climate:uptime" }
+Number             Diag_Faulty          "Датчиків у відмові [%d]"            <error>       (gClimate, gPersist)                                         { channel="mqtt:topic:mosq:climate:faulty" }
+
+// ===================== Датчики: ґрунт =====================
+Number:Dimensionless Greenhouse_SoilMoisture "Вологість ґрунту [%.0f %unit%]" <humidity>   (gSoil, gPersist, gAnomaly) ["Measurement","Humidity"]    { channel="mqtt:topic:mosq:soil:soilMoist", unit="%" }
+Number:Temperature Greenhouse_SoilTemp  "Температура ґрунту [%.1f %unit%]"   <temperature> (gSoil, gPersist, gAnomaly) ["Measurement","Temperature"] { channel="mqtt:topic:mosq:soil:soilTemp", ga="TemperatureSensor" }
+Number             Greenhouse_PumpPressure "Тиск насоса [%.2f бар]"          <pressure>    (gSoil, gPersist)              ["Measurement","Pressure"]    { channel="mqtt:topic:mosq:soil:pressure" }
+
+// ===================== Актуатори =====================
+Switch             Greenhouse_Pump      "Насос поливу"                       <water>       (gActuators, gPersist)         ["Switch","Pump"]             { channel="mqtt:topic:mosq:soil:pump", ga="Switch", alexa="PowerController" }
+Dimmer             Greenhouse_Fan       "Вентилятор [%d %%]"                 <fan>         (gActuators, gPersist)         ["Control","Fan"]             { channel="mqtt:topic:mosq:actuators:fan", ga="Fan", alexa="PowerLevelController" }
+Dimmer             Greenhouse_GrowLight "Фітолампа [%d %%]"                  <light>       (gActuators, gPersist)         ["Control","Lighting"]        { channel="mqtt:topic:mosq:actuators:growLight", ga="Light", alexa="BrightnessController" }
+Dimmer             Greenhouse_Window    "Вікно (ціль) [%d %%]"               <window>      (gActuators, gPersist)         ["Control","Window"]          { channel="mqtt:topic:mosq:actuators:window", ga="Blinds", alexa="RangeController" }
+Number             Greenhouse_WindowFb  "Вікно (факт) [%d %%]"               <window>      (gActuators, gPersist)         ["Measurement","OpenLevel"]   { channel="mqtt:topic:mosq:actuators:windowFb" }
+Switch             Greenhouse_Heater    "Нагрівач"                           <heating>     (gActuators, gPersist)         ["Switch","Heating"]          { channel="mqtt:topic:mosq:actuators:heater", ga="Heater", alexa="PowerController" }
+Number:Temperature Greenhouse_HeaterSet "Уставка нагрівача [%.1f %unit%]"    <temperature> (gActuators)                   ["Setpoint","Temperature"]    { channel="mqtt:topic:mosq:actuators:heaterSet" }
+Number:ElectricCurrent Greenhouse_Current "Сумарний струм [%.2f %unit%]"     <energy>      (gActuators, gPersist, gAnomaly) ["Measurement","Current"]    { channel="mqtt:topic:mosq:actuators:current" }
+String             Greenhouse_Mode      "Режим вузла [%s]"                   <settings>    (gActuators)                                                 { channel="mqtt:topic:mosq:actuators:mode" }
+String             Greenhouse_CmdEmergency "Аварійна зупинка"                              (gActuators)                                                 { channel="mqtt:topic:mosq:actuators:cmdEmergency" }
+String             Greenhouse_CmdReset  "Скидання аварії"                                  (gActuators)                                                 { channel="mqtt:topic:mosq:actuators:cmdReset" }
+String             Greenhouse_CmdCalib  "Перекалібрування"                                 (gActuators)                                                 { channel="mqtt:topic:mosq:actuators:cmdCalib" }
+
+// ===================== Astro, мережа, погода =====================
+DateTime           Astro_SunRise        "Світанок [%1$tH:%1$tM]"             <sunrise>     (gGreenhouse)                                                { channel="astro:sun:greenhouse:rise#start" }
+DateTime           Astro_SunSet         "Захід [%1$tH:%1$tM]"                <sunset>      (gGreenhouse)                                                { channel="astro:sun:greenhouse:set#start" }
+Number:Angle       Astro_SunElevation   "Висота Сонця [%.1f %unit%]"         <sun>         (gGreenhouse)                                                { channel="astro:sun:greenhouse:position#elevation" }
+Switch             Net_ESP32_Online     "ESP32 у мережі [%s]"                <network>     (gGreenhouse, gPersist)        ["Status"]                    { channel="network:pingdevice:esp32:online" }
+Number:Time        Net_ESP32_Latency    "Затримка ESP32 [%.0f %unit%]"       <network>     (gGreenhouse)                                                { channel="network:pingdevice:esp32:latency" }
+Switch             Net_Broker_Online    "MQTT-брокер у мережі [%s]"          <network>     (gGreenhouse)                  ["Status"]                    { channel="network:pingdevice:broker:online" }
+Number:Temperature Weather_Temp         "Зовнішня температура [%.1f %unit%]" <temperature> (gGreenhouse, gPersist)        ["Measurement","Temperature"] { channel="openweathermap:weather-and-forecast:api:local:current#temperature" }
+Number:Dimensionless Weather_RainProb   "Ймовірність опадів, 12 год [%.0f %unit%]" <rain>  (gGreenhouse, gPersist)       ["Measurement"]               { channel="openweathermap:weather-and-forecast:api:local:forecastHours12#precip-probability", unit="%" }
+
+// ===================== Telegram =====================
+String             Telegram_LastMessage "Telegram: останнє повідомлення [%s]"            { channel="telegram:telegramBot:gh:lastMessageText" }
+
+// ===================== Віртуальні items (розрахункові значення, без каналів) =====================
+String             Greenhouse_Phase       "Фаза росту [%s]"                  <flower>      (gGreenhouse)  // Seedling / Vegetative / Flowering
+Switch             Greenhouse_AutoEnabled "Автоматика openHAB дозволена"     <switch>      (gGreenhouse)
+Number:Temperature Greenhouse_ClimateTarget "Цільова температура [%.1f %unit%]" <temperature> (gGreenhouse, gPersist)
+Number:Temperature Greenhouse_DewPoint    "Точка роси [%.1f %unit%]"         <temperature> (gGreenhouse, gPersist)
+Number:Pressure    Greenhouse_VPD         "Дефіцит тиску пари [%.2f %unit%]" <pressure>    (gGreenhouse, gPersist)
+Number             Greenhouse_WaterToday  "Вода за добу [%.2f л]"            <water>       (gGreenhouse, gPersist)
+Number             Greenhouse_EnergyToday "Енергія за добу [%.3f кВт·год]"   <energy>      (gGreenhouse, gPersist)
+Number             Greenhouse_WaterTotal  "Вода всього [%.1f л]"             <water>       (gGreenhouse, gPersist)
+Number             Greenhouse_EnergyTotal "Енергія всього [%.2f кВт·год]"    <energy>      (gGreenhouse, gPersist)
+Number             Greenhouse_PhotoHours  "Тривалість світлового дня [%d год]" <time>      (gGreenhouse)

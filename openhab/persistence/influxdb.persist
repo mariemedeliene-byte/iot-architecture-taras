@@ -1,0 +1,13 @@
+// influxdb.persist - збереження в InfluxDB (openHAB 3.x, версія V2)
+Strategies {
+    everyMinute : "0 * * * * ?"
+    everyHour   : "0 0 * * * ?"
+    default = everyChange
+}
+
+Items {
+    // Усі датчики та актуатори: при зміні та раз на хвилину (для суцільних графіків)
+    gPersist* : strategy = everyChange, everyMinute, restoreOnStartup
+    // Налаштування, які мають переживати перезапуск
+    Greenhouse_Phase, Greenhouse_AutoEnabled : strategy = everyChange, restoreOnStartup
+}

@@ -1,0 +1,83 @@
+// greenhouse.things - openHAB 3.x. Теплиця: MQTT (TLS), Astro, Network, погода, Telegram.
+// Усі секрети - плейсхолдери (YOUR_*). Справжні значення вписуються лише на сервері.
+
+// ===================== MQTT-брокер з SSL/TLS =====================
+Bridge mqtt:broker:mosq "Mosquitto (TLS)" [
+    host="mosquitto.local",
+    port=8883,
+    secure=true,
+    hostnameValidated=true,
+    certificatePinning=false,
+    username="greenhouse",
+    password="YOUR_MQTT_PASSWORD",
+    clientID="openhab-greenhouse",
+    qos=1,
+    keepAlive=30
+]
+{
+    // Вузол gh01. Групування за функціональними зонами (channel groups) не підтримується
+    // generic MQTT Thing, тому зони реалізовано окремими Thing і групами items.
+
+    // ---------- Зона 1: клімат (датчики повітря, світла, якості повітря) ----------
+    Thing topic climate "Теплиця: клімат" @ "Climate zone" [ availabilityTopic="greenhouse/gh01/status", payloadAvailable="online", payloadNotAvailable="offline" ]
+    {
+        Channels:
+            Type number : airTemp  "Температура повітря" [ stateTopic="greenhouse/gh01/sensors/air_temperature", unit="°C" ]
+            Type number : airHum   "Вологість повітря"   [ stateTopic="greenhouse/gh01/sensors/air_humidity", unit="%" ]
+            Type number : light    "Освітленість"        [ stateTopic="greenhouse/gh01/sensors/light", unit="lx" ]
+            Type number : airQ     "Якість повітря (CO2 ppm)" [ stateTopic="greenhouse/gh01/sensors/air_quality", unit="ppm" ]
+            Type string : alarm    "Аварійне повідомлення" [ stateTopic="greenhouse/gh01/alarm" ]
+            // Трансформація даних: JSON діагностики -> окремі значення (JSONPATH)
+            Type number : rssi     "Рівень Wi-Fi (RSSI)"  [ stateTopic="greenhouse/gh01/diagnostics", transformationPattern="JSONPATH:$.rssi" ]
+            Type number : heap     "Вільна пам'ять"       [ stateTopic="greenhouse/gh01/diagnostics", transformationPattern="JSONPATH:$.heap" ]
+            Type number : uptime   "Час роботи, с"         [ stateTopic="greenhouse/gh01/diagnostics", transformationPattern="JSONPATH:$.uptime" ]
+            Type number : faulty   "Датчиків у відмові"    [ stateTopic="greenhouse/gh01/diagnostics", transformationPattern="JSONPATH:$.faulty_sensors" ]
+            Type string : nodeStatus "Статус вузла"        [ stateTopic="greenhouse/gh01/status" ]
+    }
+
+    // ---------- Зона 2: ґрунт і полив ----------
+    Thing topic soil "Теплиця: ґрунт і полив" @ "Soil zone" [ availabilityTopic="greenhouse/gh01/status", payloadAvailable="online", payloadNotAvailable="offline" ]
+    {
+        Channels:
+            Type number : soilMoist "Вологість ґрунту"     [ stateTopic="greenhouse/gh01/sensors/soil_moisture", unit="%" ]
+            Type number : soilTemp  "Температура ґрунту"   [ stateTopic="greenhouse/gh01/sensors/soil_temperature", unit="°C" ]
+            Type number : pressure  "Тиск насоса, бар"     [ stateTopic="greenhouse/gh01/feedback/pump_pressure" ]
+            Type switch : pump      "Насос"                [ stateTopic="greenhouse/gh01/actuators/pump/state", commandTopic="greenhouse/gh01/actuators/pump/set", on="ON", off="OFF" ]
+    }
+
+    // ---------- Зона 3: актуатори мікроклімату ----------
+    Thing topic actuators "Теплиця: актуатори" @ "Actuators zone" [ availabilityTopic="greenhouse/gh01/status", payloadAvailable="online", payloadNotAvailable="offline" ]
+    {
+        Channels:
+            Type dimmer : fan       "Вентилятор (PWM)"     [ stateTopic="greenhouse/gh01/actuators/fan/state", commandTopic="greenhouse/gh01/actuators/fan/set", min=0, max=100 ]
+            Type dimmer : growLight "Фітолампа (димування)" [ stateTopic="greenhouse/gh01/actuators/growlight/state", commandTopic="greenhouse/gh01/actuators/growlight/set", min=0, max=100 ]
+            Type dimmer : window    "Вікно (положення)"    [ stateTopic="greenhouse/gh01/actuators/window/state", commandTopic="greenhouse/gh01/actuators/window/set", min=0, max=100 ]
+            Type number : windowFb  "Вікно: фактичне положення" [ stateTopic="greenhouse/gh01/feedback/window_position", unit="%" ]
+            Type switch : heater    "Нагрівач"             [ stateTopic="greenhouse/gh01/actuators/heater/state", commandTopic="greenhouse/gh01/actuators/heater/set", on="ON", off="OFF" ]
+            Type number : heaterSet "Уставка нагрівача"    [ commandTopic="greenhouse/gh01/actuators/heater/setpoint/set", unit="°C" ]
+            Type number : current   "Сумарний струм, А"    [ stateTopic="greenhouse/gh01/feedback/current", unit="A" ]
+            Type string : mode      "Режим AUTO/MANUAL"    [ stateTopic="greenhouse/gh01/mode/state", commandTopic="greenhouse/gh01/mode/mode/set" ]
+            Type string : cmdEmergency "Аварійна зупинка"  [ commandTopic="greenhouse/gh01/cmd/emergency" ]
+            Type string : cmdReset  "Скидання аварії"      [ commandTopic="greenhouse/gh01/cmd/reset" ]
+            Type string : cmdCalib  "Перекалібрування"     [ commandTopic="greenhouse/gh01/cmd/recalibrate" ]
+    }
+}
+
+// ===================== Astro binding: світанок/захід =====================
+Thing astro:sun:greenhouse "Сонце над теплицею" [ geolocation="50.4501,30.5234", interval=300 ]
+
+// ===================== Network binding: доступність пристроїв =====================
+// Автовиявлення: Settings -> Things -> + -> Network Binding -> Scan (Inbox).
+// Тут пристрій заданий вручну (IP резервується в DHCP-маршрутизатора).
+Thing network:pingdevice:esp32 "ESP32 gh01 (ping)" [ hostname="192.168.1.50", retry=3, timeout=2000, refreshInterval=15000 ]
+Thing network:pingdevice:broker "MQTT-брокер (ping)" [ hostname="mosquitto.local", retry=3, timeout=2000, refreshInterval=30000 ]
+
+// ===================== Погода (OpenWeatherMap) =====================
+Bridge openweathermap:weather-api:api "OpenWeatherMap API" [ apikey="YOUR_OWM_API_KEY", refreshInterval=15, language="uk" ]
+{
+    Thing weather-and-forecast local "Погода: теплиця" [ location="50.4501,30.5234", forecastHours=12 ]
+}
+
+// ===================== Telegram =====================
+// Токен бота (від @BotFather) і chatId - лише плейсхолдери.
+Thing telegram:telegramBot:gh "Telegram бот теплиці" [ chatIds="YOUR_TELEGRAM_CHAT_ID", botToken="YOUR_TELEGRAM_TOKEN" ]

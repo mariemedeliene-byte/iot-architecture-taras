@@ -1,0 +1,45 @@
+sitemap greenhouse label="Розумна теплиця" {
+    Frame label="Стан" {
+        Text item=Greenhouse_AirTemp
+        Text item=Greenhouse_AirHum
+        Text item=Greenhouse_SoilMoisture
+        Text item=Greenhouse_SoilTemp
+        Text item=Greenhouse_Light
+        Text item=Greenhouse_AirQ
+        Text item=Greenhouse_DewPoint
+        Text item=Greenhouse_VPD
+        Text item=Greenhouse_NodeStatus label="Вузол ESP32 [MAP(node_status.map):%s]"
+        Text item=Greenhouse_Alarm
+    }
+    Frame label="Керування" {
+        Switch item=Greenhouse_AutoEnabled
+        Selection item=Greenhouse_Phase mappings=[Seedling="Розсада", Vegetative="Вегетація", Flowering="Цвітіння"]
+        Switch item=Greenhouse_Pump
+        Slider item=Greenhouse_Fan
+        Slider item=Greenhouse_GrowLight
+        Slider item=Greenhouse_Window
+        Switch item=Greenhouse_Heater
+        Setpoint item=Greenhouse_HeaterSet minValue=5 maxValue=30 step=0.5
+        Switch item=Greenhouse_CmdEmergency label="Аварійна зупинка" mappings=[STOP="СТОП"]
+        Switch item=Greenhouse_CmdReset label="Скинути аварію" mappings=[RESET="Скинути"]
+    }
+    Frame label="Аналітика" {
+        Text item=Greenhouse_WaterToday
+        Text item=Greenhouse_EnergyToday
+        Text item=Greenhouse_ClimateTarget
+        Text item=Weather_Temp
+        Text item=Weather_RainProb
+        Text item=Astro_SunRise
+        Text item=Astro_SunSet
+        Chart item=Greenhouse_AirTemp period=D refresh=60000
+        Chart item=Greenhouse_SoilMoisture period=D refresh=60000
+    }
+    Frame label="Діагностика" {
+        Text item=Net_ESP32_Online
+        Text item=Diag_RSSI
+        Text item=Diag_Faulty
+        Text item=Greenhouse_Current
+        Text item=Greenhouse_PumpPressure
+        Text item=Greenhouse_WindowFb
+    }
+}
