@@ -1,0 +1,7 @@
+# acl - права доступу до топіків
+# Вузол ESP32 (користувач greenhouse): публікує датчики, слухає команди свого вузла.
+user greenhouse
+topic readwrite greenhouse/gh01/#
+
+# openHAB: повний доступ до дерева теплиці (користувач вказується в .things).
+# Для окремого облікового запису openhab створіть user openhab і дайте readwrite greenhouse/#.
