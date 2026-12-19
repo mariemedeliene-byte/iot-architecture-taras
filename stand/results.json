@@ -1,0 +1,408 @@
+{
+  "started": "2026-12-19 19:00:37",
+  "mqtt_host": "127.0.0.1",
+  "mqtt_port": 1883,
+  "openhab": "http://127.0.0.1:8081",
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Режим день/ніч",
+      "description": "Вузол передає денні й нічні показники; перевіряється прийом у openHAB, розрахункові items і (за --wait-cron) реакція cron-правил.",
+      "steps": [
+        {
+          "action": "Прочитати висоту Сонця (Astro)",
+          "expected": "значення доступне (інформаційно)",
+          "actual": "Astro_SunElevation = -27.402582498270164 ° (ніч)",
+          "status": "PASS"
+        },
+        {
+          "action": "День: публікація light=25000, air_temperature=26.0",
+          "expected": "Greenhouse_Light == 25000 ",
+          "actual": "Greenhouse_Light = 25000 lx",
+          "status": "PASS"
+        },
+        {
+          "action": "День: перевірка температури повітря",
+          "expected": "Greenhouse_AirTemp == 26.0 ",
+          "actual": "Greenhouse_AirTemp = 26 °C",
+          "status": "PASS"
+        },
+        {
+          "action": "День: правило 'точка роси та VPD'",
+          "expected": "Greenhouse_DewPoint має числове значення",
+          "actual": "Greenhouse_DewPoint = 17.632036709740795 °C",
+          "status": "PASS"
+        },
+        {
+          "action": "Ніч: публікація light=5, air_temperature=17.5",
+          "expected": "Greenhouse_Light == 5 ",
+          "actual": "Greenhouse_Light = 5 lx",
+          "status": "PASS"
+        },
+        {
+          "action": "Ніч: перевірка температури повітря",
+          "expected": "Greenhouse_AirTemp == 17.5 ",
+          "actual": "Greenhouse_AirTemp = 17.5 °C",
+          "status": "PASS"
+        },
+        {
+          "action": "Очікування cron-правил (адаптивний клімат, освітлення за фазою)",
+          "expected": "openHAB надсилає команди в actuators/fan/set та actuators/growlight/set",
+          "actual": "fan/set: ['15']; growlight/set: ['50']",
+          "status": "PASS"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S2",
+      "name": "Відсутність води",
+      "description": "Насос працює, тиск нижче 0.8 бар: вузол (емульований) вимикає насос і публікує EMERGENCY; перевіряється реакція openHAB.",
+      "steps": [
+        {
+          "action": "Вузол повідомляє: насос ON",
+          "expected": "Greenhouse_Pump: ON",
+          "actual": "Greenhouse_Pump = ON",
+          "status": "PASS"
+        },
+        {
+          "action": "Публікація тиску 0.30 бар",
+          "expected": "Greenhouse_PumpPressure <= 0.8 ",
+          "actual": "Greenhouse_PumpPressure = 0.30",
+          "status": "PASS"
+        },
+        {
+          "action": "Публікація аварії в greenhouse/gh01/alarm",
+          "expected": "Greenhouse_Alarm: починається з EMERGENCY",
+          "actual": "Greenhouse_Alarm = EMERGENCY: немає води (тиск 0.30 бар)",
+          "status": "PASS"
+        },
+        {
+          "action": "Насос вимкнено",
+          "expected": "Greenhouse_Pump: OFF",
+          "actual": "Greenhouse_Pump = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Правило блокує автоматику openHAB",
+          "expected": "Greenhouse_AutoEnabled: OFF (правило блокує автоматику)",
+          "actual": "Greenhouse_AutoEnabled = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Вимкнення насоса логікою ESP32 (PUMP_MIN_PRESSURE_BAR=0.8)",
+          "expected": "прошивка сама вимикає насос",
+          "actual": "емуляція: перевіряється лише бік openHAB; прошивку перевіряє Wokwi/ESP32",
+          "status": "NOT_CHECKED"
+        },
+        {
+          "action": "Скидання аварії: автоматика знову дозволена",
+          "expected": "Greenhouse_AutoEnabled: ON",
+          "actual": "Greenhouse_AutoEnabled = ON",
+          "status": "PASS"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S3",
+      "name": "Перегрів",
+      "description": "Температура повітря >= 38 C: вузол (емульований) переходить в аварію, вмикає вентилятор і вікно на 100 %, вимикає нагрівач.",
+      "steps": [
+        {
+          "action": "Публікація air_temperature=38.5",
+          "expected": "Greenhouse_AirTemp >= 38.0 ",
+          "actual": "Greenhouse_AirTemp = 38.5 °C",
+          "status": "PASS"
+        },
+        {
+          "action": "Публікація аварії",
+          "expected": "Greenhouse_Alarm: EMERGENCY: перегрів ...",
+          "actual": "Greenhouse_Alarm = EMERGENCY: перегрів повітря 38.5 C",
+          "status": "PASS"
+        },
+        {
+          "action": "Стан вентилятора 100 %",
+          "expected": "Greenhouse_Fan >= 100 ",
+          "actual": "Greenhouse_Fan = 100",
+          "status": "PASS"
+        },
+        {
+          "action": "Стан вікна 100 %",
+          "expected": "Greenhouse_Window >= 100 ",
+          "actual": "Greenhouse_Window = 100",
+          "status": "PASS"
+        },
+        {
+          "action": "Нагрівач вимкнено",
+          "expected": "Greenhouse_Heater: OFF",
+          "actual": "Greenhouse_Heater = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Правило блокує автоматику",
+          "expected": "Greenhouse_AutoEnabled: OFF",
+          "actual": "Greenhouse_AutoEnabled = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Поріг OVERHEAT_AIR_C=38 і аварійні дії в прошивці",
+          "expected": "прошивка сама виконує аварію",
+          "actual": "емуляція: перевіряється лише бік openHAB",
+          "status": "NOT_CHECKED"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S4",
+      "name": "Обрив MQTT",
+      "description": "Вузол з LWT втрачає з'єднання без DISCONNECT: брокер публікує offline; перевіряється статус вузла й Thing, потім відновлення.",
+      "steps": [
+        {
+          "action": "Вузол підключився, status=online",
+          "expected": "Greenhouse_NodeStatus: online",
+          "actual": "Greenhouse_NodeStatus = online",
+          "status": "PASS"
+        },
+        {
+          "action": "Статус Thing climate",
+          "expected": "ONLINE",
+          "actual": "status = ONLINE",
+          "status": "PASS"
+        },
+        {
+          "action": "Брокер публікує LWT",
+          "expected": "Greenhouse_NodeStatus: offline (LWT від брокера)",
+          "actual": "Greenhouse_NodeStatus = offline",
+          "status": "PASS"
+        },
+        {
+          "action": "Статус Thing climate після обриву",
+          "expected": "OFFLINE (availabilityTopic)",
+          "actual": "status = OFFLINE",
+          "status": "PASS"
+        },
+        {
+          "action": "Локальний резервний режим ESP32 (>30 C: вентилятор і вікно 100 %, <26 C: 20 % і 0)",
+          "expected": "прошивка працює автономно",
+          "actual": "перевіряється лише на ESP32/Wokwi",
+          "status": "NOT_CHECKED"
+        },
+        {
+          "action": "Відновлення зв'язку",
+          "expected": "Greenhouse_NodeStatus: online",
+          "actual": "Greenhouse_NodeStatus = online",
+          "status": "PASS"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S5",
+      "name": "Перевантаження по струму",
+      "description": "Сумарний струм > 4 А: вузол (емульований) вимикає всі навантаження й фіксує аварію; перевіряється реакція openHAB.",
+      "steps": [
+        {
+          "action": "Публікація feedback/current = 4.60 А",
+          "expected": "Greenhouse_Current >= 4.0 ",
+          "actual": "Greenhouse_Current = 4.6 A",
+          "status": "PASS"
+        },
+        {
+          "action": "Публікація аварії",
+          "expected": "Greenhouse_Alarm: EMERGENCY: перевантаження по струму",
+          "actual": "Greenhouse_Alarm = EMERGENCY: перевантаження по струму (4.60 А)",
+          "status": "PASS"
+        },
+        {
+          "action": "Насос вимкнено",
+          "expected": "Greenhouse_Pump: OFF",
+          "actual": "Greenhouse_Pump = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Нагрівач вимкнено",
+          "expected": "Greenhouse_Heater: OFF",
+          "actual": "Greenhouse_Heater = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Вентилятор 0 %",
+          "expected": "Greenhouse_Fan <= 0 ",
+          "actual": "Greenhouse_Fan = 0",
+          "status": "PASS"
+        },
+        {
+          "action": "Фітолампа 0 %",
+          "expected": "Greenhouse_GrowLight <= 0 ",
+          "actual": "Greenhouse_GrowLight = 0",
+          "status": "PASS"
+        },
+        {
+          "action": "Правило блокує автоматику",
+          "expected": "Greenhouse_AutoEnabled: OFF",
+          "actual": "Greenhouse_AutoEnabled = OFF",
+          "status": "PASS"
+        },
+        {
+          "action": "Поріг 4 А і вимкнення навантажень у прошивці",
+          "expected": "прошивка сама виконує аварію",
+          "actual": "емуляція: перевіряється лише бік openHAB",
+          "status": "NOT_CHECKED"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S6",
+      "name": "TLS-з'єднання з брокером",
+      "description": "Окремий екземпляр Mosquitto із конфігом репозиторію (TLS 1.2, пароль, ACL) на 127.0.0.1:8883 і тимчасовими сертифікатами; клієнт paho перевіряє TLS, автентифікацію й ACL.",
+      "steps": [
+        {
+          "action": "Генерація CA і сертифіката брокера (openssl, CN=mosquitto.local, SAN DNS/IP)",
+          "expected": "файли ca.crt, server.crt, server.key створено",
+          "actual": "створено",
+          "status": "PASS"
+        },
+        {
+          "action": "Запуск Mosquitto із конфігом репозиторію (TLS 1.2, allow_anonymous false, acl)",
+          "expected": "порт 8883 відкрито",
+          "actual": "слухає 127.0.0.1:8883",
+          "status": "PASS"
+        },
+        {
+          "action": "TLS + правильний логін/пароль + перевірка сертифіката CA і імені (SAN)",
+          "expected": "CONNACK 0 (підключено)",
+          "actual": "rc = 0 ",
+          "status": "PASS"
+        },
+        {
+          "action": "Публікація й отримання в дозволеній гілці greenhouse/gh01/#",
+          "expected": "повідомлення повернулося через брокер",
+          "actual": "отримано: ['tls-ok']",
+          "status": "PASS"
+        },
+        {
+          "action": "ACL: greenhouse публікує в чужу гілку probe/x (контроль: власник probe публікує туди сам)",
+          "expected": "повідомлення greenhouse не доставлено, контрольне доставлено",
+          "actual": "отримано проб-клієнтом: ['control']",
+          "status": "PASS"
+        },
+        {
+          "action": "Підключення без логіна/пароля",
+          "expected": "відмова (CONNACK 5 / код 135 у MQTT 5: не авторизовано)",
+          "actual": "rc = 135 ",
+          "status": "PASS"
+        },
+        {
+          "action": "Неправильний пароль",
+          "expected": "відмова (CONNACK 4/5)",
+          "actual": "rc = 135 ",
+          "status": "PASS"
+        },
+        {
+          "action": "Сертифікат брокера не від довіреного CA",
+          "expected": "помилка перевірки сертифіката",
+          "actual": "rc = None SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1006)",
+          "status": "PASS"
+        },
+        {
+          "action": "Незашифроване MQTT на порт 8883",
+          "expected": "з'єднання не встановлюється",
+          "actual": "rc = None ",
+          "status": "PASS"
+        },
+        {
+          "action": "TLS на боці ESP32 (WiFiClientSecure.setCACert) і довіра truststore openHAB до CA",
+          "expected": "Thing mqtt:broker ONLINE за TLS",
+          "actual": "не перевірено: потрібні ESP32/Wokwi і truststore.jks; стенд openHAB працює з брокером без TLS",
+          "status": "NOT_CHECKED"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S7",
+      "name": "Сезонна зміна фази росту",
+      "description": "Фаза Flowering (замість команди Telegram /phase flowering - пряма зміна item): цільова температура й фотоперіод мають змінитися за cron-правилами (поріг поливу цим сценарієм не перевіряється).",
+      "steps": [
+        {
+          "action": "Початкове значення Greenhouse_PhotoHours (фаза Vegetative)",
+          "expected": "інформаційно",
+          "actual": "Greenhouse_PhotoHours = 16; Greenhouse_Phase = Vegetative",
+          "status": "PASS"
+        },
+        {
+          "action": "Зміна фази на Flowering (REST-команда)",
+          "expected": "Greenhouse_Phase: Flowering",
+          "actual": "Greenhouse_Phase = Flowering",
+          "status": "PASS"
+        },
+        {
+          "action": "Команда Telegram /phase flowering",
+          "expected": "Telegram-бот змінює фазу",
+          "actual": "бот не налаштовано (немає токена)",
+          "status": "NOT_CHECKED"
+        },
+        {
+          "action": "Правило освітлення за фазою (cron раз на 5 хв)",
+          "expected": "Greenhouse_PhotoHours = 12 (Flowering)",
+          "actual": "Greenhouse_PhotoHours = 12",
+          "status": "PASS"
+        },
+        {
+          "action": "Правило адаптивного клімату: цільова температура для Flowering (ніч: базово 17 C, корекція не більше +-2)",
+          "expected": "Greenhouse_ClimateTarget у межах 17 +- 2",
+          "actual": "Greenhouse_ClimateTarget = 16.095826830469292 °C; Astro_SunElevation = -28.99115844276185 °",
+          "status": "PASS"
+        },
+        {
+          "action": "Повернення фази Vegetative",
+          "expected": "Greenhouse_Phase: Vegetative",
+          "actual": "Greenhouse_Phase = Vegetative",
+          "status": "PASS"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "S8",
+      "name": "Резервна копія й відновлення",
+      "description": "scripts/backup_restore.sh backup створює tar.gz конфігурації openHAB; restore розгортає його в порожній тестовий каталог; вміст порівнюється з оригіналом.",
+      "steps": [
+        {
+          "action": "backup_restore.sh backup",
+          "expected": "код 0, створено архів tar.gz",
+          "actual": "код 0; Резервну копію створено: <tmp>/arch/greenhouse-config-20261219-191002.tar.gz",
+          "status": "PASS"
+        },
+        {
+          "action": "Розмір архіву",
+          "expected": "> 0",
+          "actual": "11774 байт",
+          "status": "PASS"
+        },
+        {
+          "action": "backup_restore.sh restore у порожній каталог",
+          "expected": "код 0",
+          "actual": "код 0; Конфігурацію відновлено з <tmp>/arch/greenhouse-config-20261219-191002.tar.gz. Перезапустіть openHAB: systemctl restart openhab",
+          "status": "PASS"
+        },
+        {
+          "action": "Порівняння 19 файлів оригіналу й відновленого каталогу",
+          "expected": "усі файли збігаються байт у байт",
+          "actual": "розбіжності: немає",
+          "status": "PASS"
+        },
+        {
+          "action": "Неіснуючий архів",
+          "expected": "restore відхиляє відсутній архів (код != 0)",
+          "actual": "restore неіснуючого файлу завершився помилкою",
+          "status": "PASS"
+        }
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

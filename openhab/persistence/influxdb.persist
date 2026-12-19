@@ -1,8 +1,7 @@
-// influxdb.persist - збереження в InfluxDB (openHAB 3.x, версія V2)
+// influxdb.persist - збереження в InfluxDB (openHAB 3.x-5.x, InfluxDB V2; рядок `default = ...` вилучено: з openHAB 5 його синтаксис не приймається)
 Strategies {
     everyMinute : "0 * * * * ?"
     everyHour   : "0 0 * * * ?"
-    default = everyChange
 }
 
 Items {

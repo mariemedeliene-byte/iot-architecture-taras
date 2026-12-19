@@ -17,7 +17,7 @@ String             Greenhouse_Alarm     "Аварія [%s]"                     
 String             Greenhouse_NodeStatus "Вузол ESP32 [%s]"                  <network>     (gClimate)                     ["Status"]                    { channel="mqtt:topic:mosq:climate:nodeStatus" }
 
 // Діагностика вузла (розібрана трансформацією JSONPATH)
-Number             Diag_RSSI            "Wi-Fi RSSI [%d dBm]"                <network>     (gClimate, gPersist)           ["Measurement","Status"]      { channel="mqtt:topic:mosq:climate:rssi" }
+Number             Diag_RSSI            "Wi-Fi RSSI [%d dBm]"                <network>     (gClimate, gPersist)           ["Measurement","SignalStrength"] { channel="mqtt:topic:mosq:climate:rssi" }
 Number             Diag_Heap            "Вільна пам'ять [%d байт]"           <chip>        (gClimate)                                                   { channel="mqtt:topic:mosq:climate:heap" }
 Number             Diag_Uptime          "Час роботи [%d с]"                  <time>        (gClimate)                                                   { channel="mqtt:topic:mosq:climate:uptime" }
 Number             Diag_Faulty          "Датчиків у відмові [%d]"            <error>       (gClimate, gPersist)                                         { channel="mqtt:topic:mosq:climate:faulty" }
@@ -28,10 +28,10 @@ Number:Temperature Greenhouse_SoilTemp  "Температура ґрунту [%.
 Number             Greenhouse_PumpPressure "Тиск насоса [%.2f бар]"          <pressure>    (gSoil, gPersist)              ["Measurement","Pressure"]    { channel="mqtt:topic:mosq:soil:pressure" }
 
 // ===================== Актуатори =====================
-Switch             Greenhouse_Pump      "Насос поливу"                       <water>       (gActuators, gPersist)         ["Switch","Pump"]             { channel="mqtt:topic:mosq:soil:pump", ga="Switch", alexa="PowerController" }
-Dimmer             Greenhouse_Fan       "Вентилятор [%d %%]"                 <fan>         (gActuators, gPersist)         ["Control","Fan"]             { channel="mqtt:topic:mosq:actuators:fan", ga="Fan", alexa="PowerLevelController" }
+Switch             Greenhouse_Pump      "Насос поливу"                       <water>       (gActuators, gPersist)         ["Switch","Power"]             { channel="mqtt:topic:mosq:soil:pump", ga="Switch", alexa="PowerController" }
+Dimmer             Greenhouse_Fan       "Вентилятор [%d %%]"                 <fan>         (gActuators, gPersist)         ["Control","Level"]             { channel="mqtt:topic:mosq:actuators:fan", ga="Fan", alexa="PowerLevelController" }
 Dimmer             Greenhouse_GrowLight "Фітолампа [%d %%]"                  <light>       (gActuators, gPersist)         ["Control","Lighting"]        { channel="mqtt:topic:mosq:actuators:growLight", ga="Light", alexa="BrightnessController" }
-Dimmer             Greenhouse_Window    "Вікно (ціль) [%d %%]"               <window>      (gActuators, gPersist)         ["Control","Window"]          { channel="mqtt:topic:mosq:actuators:window", ga="Blinds", alexa="RangeController" }
+Dimmer             Greenhouse_Window    "Вікно (ціль) [%d %%]"               <window>      (gActuators, gPersist)         ["Control","OpenLevel"]          { channel="mqtt:topic:mosq:actuators:window", ga="Blinds", alexa="RangeController" }
 Number             Greenhouse_WindowFb  "Вікно (факт) [%d %%]"               <window>      (gActuators, gPersist)         ["Measurement","OpenLevel"]   { channel="mqtt:topic:mosq:actuators:windowFb" }
 Switch             Greenhouse_Heater    "Нагрівач"                           <heating>     (gActuators, gPersist)         ["Switch","Heating"]          { channel="mqtt:topic:mosq:actuators:heater", ga="Heater", alexa="PowerController" }
 Number:Temperature Greenhouse_HeaterSet "Уставка нагрівача [%.1f %unit%]"    <temperature> (gActuators)                   ["Setpoint","Temperature"]    { channel="mqtt:topic:mosq:actuators:heaterSet" }

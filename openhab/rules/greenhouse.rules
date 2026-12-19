@@ -3,12 +3,20 @@
 // (ковзні середні, відхилення від історії InfluxDB, z-оцінка, корекція уставки).
 // Це не нейромережа; назва "адаптивне/навчальне" означає підлаштування під історичні дані.
 import java.time.ZonedDateTime
+import org.eclipse.xtext.xbase.lib.Functions
 
 // ---------- Параметри (за потреби змінюються тут) ----------
 val Number PUMP_FLOW_L_PER_MIN = 2.0       // продуктивність насоса, л/хв
 val Number SUPPLY_VOLTAGE_V    = 12.0      // напруга живлення актуаторів, В
 val Number RAIN_SKIP_PROB      = 60        // не поливати, якщо ймовірність опадів >= 60 %
 val Number ANOMALY_SIGMA       = 3.0       // поріг z-оцінки
+
+// Безпечне надсилання в Telegram: якщо бот не налаштовано (немає Thing), дія недоступна (null),
+// і без перевірки правило аварії обривалося б до блокування автоматики.
+val Functions$Function1<String, Boolean> sendTg = [ String m |
+    val tg = getActions("telegram", "telegram:telegramBot:gh")
+    if (tg !== null) { tg.sendTelegram(m); true } else { logInfo("greenhouse", "Telegram не налаштовано, повідомлення: {}", m); false }
+]
 
 var Timer irrigationTimer = null
 var Number lastAnomalyAlert = 0            // мітка часу (мс) останнього сповіщення
@@ -45,7 +53,7 @@ then
     Greenhouse_DewPoint.postUpdate(dew)
     // VPD (кПа) = SVP * (1 - RH/100), SVP = 0.6108 * exp(17.27 t / (t + 237.3))
     val double svp = 0.6108 * Math.exp(17.27 * t / (t + 237.3))
-    Greenhouse_VPD.postUpdate(svp * (1.0 - rh / 100.0))
+    Greenhouse_VPD.postUpdate((svp * (1.0 - rh / 100.0)).toString + " kPa")   // явна одиниця: item типу Number:Pressure має типову одиницю hPa
 end
 
 rule "Greenhouse: облік енергії (щохвилини)"
@@ -158,7 +166,7 @@ then
             val double litres = seconds * PUMP_FLOW_L_PER_MIN.doubleValue / 60.0
             Greenhouse_WaterToday.postUpdate((Greenhouse_WaterToday.state as Number).doubleValue + litres)
             Greenhouse_WaterTotal.postUpdate((Greenhouse_WaterTotal.state as Number).doubleValue + litres)
-            getActions("telegram", "telegram:telegramBot:gh").sendTelegram("Полив завершено: " + seconds + " с, ~" + String::format("%.2f", litres) + " л")
+            sendTg.apply("Полив завершено: " + seconds + " с, ~" + String::format("%.2f", litres) + " л")
             irrigationTimer = null
         ])
     } else if (soil < threshold && rainProb >= RAIN_SKIP_PROB.doubleValue) {
@@ -196,9 +204,9 @@ then
     // Світловий день починається зі світанку (Astro) і триває photoHours
     if (Astro_SunRise.state == NULL || Astro_SunRise.state == UNDEF || Greenhouse_Light.state == NULL || Greenhouse_Light.state == UNDEF) return;
     val ZonedDateTime start = (Astro_SunRise.state as DateTimeType).zonedDateTime
-    val ZonedDateTime end = start.plusHours(photoHours)
+    val ZonedDateTime endTime = start.plusHours(photoHours)
     val ZonedDateTime n = ZonedDateTime.now()
-    if (n.isBefore(start) || n.isAfter(end)) {
+    if (n.isBefore(start) || n.isAfter(endTime)) {
         Greenhouse_GrowLight.sendCommand(0)
         return;
     }
@@ -229,7 +237,7 @@ then
                     lastAnomalyAlert = now.millis
                     val msg = "Аномалія: " + item.label + " = " + item.state + " (z=" + String::format("%.1f", z) + ")"
                     logWarn("greenhouse", msg)
-                    getActions("telegram", "telegram:telegramBot:gh").sendTelegram(msg)
+                    sendTg.apply(msg)
                 }
             }
         }
@@ -243,7 +251,7 @@ when
 then
     val s = Greenhouse_Alarm.state.toString
     if (s == "NULL" || s == "UNDEF") return;
-    getActions("telegram", "telegram:telegramBot:gh").sendTelegram("Теплиця: " + s)
+    sendTg.apply("Теплиця: " + s)
     if (s.startsWith("EMERGENCY")) {
         // Координація: блокуємо автоматику, поки оператор не скине аварію
         Greenhouse_AutoEnabled.postUpdate(OFF)
@@ -260,7 +268,7 @@ then
     // Затримка 2 хв, щоб не реагувати на короткі обриви
     createTimer(now.plusMinutes(2), [|
         if (Net_ESP32_Online.state == OFF || Greenhouse_NodeStatus.state.toString == "offline")
-            getActions("telegram", "telegram:telegramBot:gh").sendTelegram("ESP32 теплиці недоступний понад 2 хв. Вузол працює за локальним резервним алгоритмом.")
+            sendTg.apply("ESP32 теплиці недоступний понад 2 хв. Вузол працює за локальним резервним алгоритмом.")
     ])
 end
 
@@ -269,7 +277,7 @@ when
     Item Diag_Faulty changed
 then
     if (Diag_Faulty.state != NULL && (Diag_Faulty.state as Number).intValue > 0)
-        getActions("telegram", "telegram:telegramBot:gh").sendTelegram("Датчиків у відмові: " + Diag_Faulty.state)
+        sendTg.apply("Датчиків у відмові: " + Diag_Faulty.state)
 end
 
 rule "Greenhouse: слабкий Wi-Fi"
