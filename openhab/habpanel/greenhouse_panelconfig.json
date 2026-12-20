@@ -1,0 +1,446 @@
+{
+  "editable": true,
+  "uid": "greenhouse",
+  "props": {
+    "parameters": [],
+    "parameterGroups": []
+  },
+  "component": "panelconfiguration",
+  "config": {
+    "menucolumns": 1.0,
+    "default": true,
+    "settings": {}
+  },
+  "slots": {
+    "dashboards": [
+      {
+        "component": "dashboard",
+        "config": {
+          "id": "climate",
+          "name": "Клімат"
+        },
+        "slots": {
+          "widgets": [
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Температура повітря",
+                "item": "Greenhouse_AirTemp",
+                "col": 1.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Вологість повітря",
+                "item": "Greenhouse_AirHum",
+                "col": 3.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Освітленість",
+                "item": "Greenhouse_Light",
+                "col": 5.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "CO2",
+                "item": "Greenhouse_AirQ",
+                "col": 7.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "VPD",
+                "item": "Greenhouse_VPD",
+                "col": 1.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Точка роси",
+                "item": "Greenhouse_DewPoint",
+                "col": 3.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Погода (зовні)",
+                "item": "Weather_Temp",
+                "col": 5.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Імовірність дощу",
+                "item": "Weather_RainProb",
+                "col": 7.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "chart",
+              "config": {
+                "name": "Температура повітря (графік)",
+                "item": "Greenhouse_AirTemp",
+                "col": 1.0,
+                "row": 5.0,
+                "sizeX": 8.0,
+                "sizeY": 3.0,
+                "service": "influxdb",
+                "period": "D",
+                "charttype": "line",
+                "refresh": 300.0,
+                "showlegend": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "component": "dashboard",
+        "config": {
+          "id": "soil",
+          "name": "Ґрунт і полив"
+        },
+        "slots": {
+          "widgets": [
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Вологість ґрунту",
+                "item": "Greenhouse_SoilMoisture",
+                "col": 1.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Температура ґрунту",
+                "item": "Greenhouse_SoilTemp",
+                "col": 3.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Тиск насоса",
+                "item": "Greenhouse_PumpPressure",
+                "col": 5.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Вода сьогодні",
+                "item": "Greenhouse_WaterToday",
+                "col": 7.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "switch",
+              "config": {
+                "name": "Насос",
+                "item": "Greenhouse_Pump",
+                "col": 1.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Автоматика",
+                "item": "Greenhouse_AutoEnabled",
+                "col": 3.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Фаза росту",
+                "item": "Greenhouse_Phase",
+                "col": 5.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Режим",
+                "item": "Greenhouse_Mode",
+                "col": 7.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "component": "dashboard",
+        "config": {
+          "id": "control",
+          "name": "Керування"
+        },
+        "slots": {
+          "widgets": [
+            {
+              "component": "switch",
+              "config": {
+                "name": "Насос",
+                "item": "Greenhouse_Pump",
+                "col": 1.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "switch",
+              "config": {
+                "name": "Нагрівач",
+                "item": "Greenhouse_Heater",
+                "col": 3.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "switch",
+              "config": {
+                "name": "Автоматика",
+                "item": "Greenhouse_AutoEnabled",
+                "col": 5.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "slider",
+              "config": {
+                "name": "Вентилятор (PWM)",
+                "item": "Greenhouse_Fan",
+                "col": 1.0,
+                "row": 3.0,
+                "sizeX": 4.0,
+                "sizeY": 1.0,
+                "floor": 0.0,
+                "ceil": 100.0,
+                "step": 5.0,
+                "unit": "%"
+              }
+            },
+            {
+              "component": "slider",
+              "config": {
+                "name": "Фітолампа",
+                "item": "Greenhouse_GrowLight",
+                "col": 1.0,
+                "row": 4.0,
+                "sizeX": 4.0,
+                "sizeY": 1.0,
+                "floor": 0.0,
+                "ceil": 100.0,
+                "step": 5.0,
+                "unit": "%"
+              }
+            },
+            {
+              "component": "slider",
+              "config": {
+                "name": "Вікно",
+                "item": "Greenhouse_Window",
+                "col": 1.0,
+                "row": 5.0,
+                "sizeX": 4.0,
+                "sizeY": 1.0,
+                "floor": 0.0,
+                "ceil": 100.0,
+                "step": 5.0,
+                "unit": "%"
+              }
+            },
+            {
+              "component": "knob",
+              "config": {
+                "name": "Уставка нагріву",
+                "item": "Greenhouse_HeaterSet",
+                "col": 5.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0,
+                "floor": 5.0,
+                "ceil": 35.0,
+                "step": 1.0,
+                "unit": "°C"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "component": "dashboard",
+        "config": {
+          "id": "alerts",
+          "name": "Аварії та діагностика"
+        },
+        "slots": {
+          "widgets": [
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Останнє сповіщення",
+                "item": "Greenhouse_Alarm",
+                "col": 1.0,
+                "row": 1.0,
+                "sizeX": 6.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Статус вузла",
+                "item": "Greenhouse_NodeStatus",
+                "col": 7.0,
+                "row": 1.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "ESP32 online",
+                "item": "Net_ESP32_Online",
+                "col": 1.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Broker online",
+                "item": "Net_Broker_Online",
+                "col": 3.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "RSSI",
+                "item": "Diag_RSSI",
+                "col": 5.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Несправні датчики",
+                "item": "Diag_Faulty",
+                "col": 7.0,
+                "row": 3.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Струм",
+                "item": "Greenhouse_Current",
+                "col": 1.0,
+                "row": 5.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "dummy",
+              "config": {
+                "name": "Енергія сьогодні",
+                "item": "Greenhouse_EnergyToday",
+                "col": 3.0,
+                "row": 5.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0
+              }
+            },
+            {
+              "component": "clock",
+              "config": {
+                "name": "Годинник",
+                "col": 5.0,
+                "row": 5.0,
+                "sizeX": 2.0,
+                "sizeY": 2.0,
+                "mode": "digital"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
