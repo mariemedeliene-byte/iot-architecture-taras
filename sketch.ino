@@ -103,7 +103,15 @@ const char* T_CMD_CALIB  = T_ROOT "/cmd/recalibrate";
 
 // ---------------------------------------------------------------- Об'єкти
 DHT dht(PIN_DHT, DHT22);
+// MQTT_USE_TLS=1 - бойова конфігурація (TLS, порт 8883, перевірка CA); 0 - лише для симуляції у Wokwi
+#ifndef MQTT_USE_TLS
+#define MQTT_USE_TLS 1
+#endif
+#if MQTT_USE_TLS
 WiFiClientSecure netClient;
+#else
+WiFiClient netClient;
+#endif
 PubSubClient mqtt(netClient);
 Preferences prefs;
 
@@ -535,7 +543,7 @@ void connectMqtt() {
     mqtt.subscribe(T_CMD_EMERG, 1);
     mqtt.subscribe(T_CMD_RESET, 1);
     mqtt.subscribe(T_CMD_CALIB, 1);
-    Serial.println("[MQTT] підключено (TLS)");
+    Serial.println(MQTT_USE_TLS ? "[MQTT] підключено (TLS)" : "[MQTT] підключено (без TLS, лише симуляція Wokwi)");
   } else {
     Serial.printf("[MQTT] помилка, rc=%d\n", mqtt.state());
   }
@@ -567,7 +575,9 @@ void setup() {
   loadCalibration();
   calibrateSensors();
 
+#if MQTT_USE_TLS
   netClient.setCACert(MQTT_CA_CERT);       // перевірка сертифікату брокера (TLS)
+#endif
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMessage);
   mqtt.setBufferSize(512);
