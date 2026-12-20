@@ -11,11 +11,12 @@ val Number SUPPLY_VOLTAGE_V    = 12.0      // напруга живлення а
 val Number RAIN_SKIP_PROB      = 60        // не поливати, якщо ймовірність опадів >= 60 %
 val Number ANOMALY_SIGMA       = 3.0       // поріг z-оцінки
 
+// sendTelegram обробляє текст як String.format, тому текст передається аргументом "%s" (інакше "%" у повідомленні ламає правило).
 // Безпечне надсилання в Telegram: якщо бот не налаштовано (немає Thing), дія недоступна (null),
 // і без перевірки правило аварії обривалося б до блокування автоматики.
 val Functions$Function1<String, Boolean> sendTg = [ String m |
     val tg = getActions("telegram", "telegram:telegramBot:gh")
-    if (tg !== null) { tg.sendTelegram(m); true } else { logInfo("greenhouse", "Telegram не налаштовано, повідомлення: {}", m); false }
+    if (tg !== null) { tg.sendTelegram("%s", m); true } else { logInfo("greenhouse", "Telegram не налаштовано, повідомлення: {}", m); false }
 ]
 
 var Timer irrigationTimer = null
@@ -296,30 +297,30 @@ then
     val txt = Telegram_LastMessage.state.toString.trim.toLowerCase
     val tg = getActions("telegram", "telegram:telegramBot:gh")
     if (txt == "/status") {
-        tg.sendTelegram("Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
+        tg.sendTelegram("%s", "Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
             "\nҐрунт: " + Greenhouse_SoilMoisture.state + ", " + Greenhouse_SoilTemp.state +
             "\nСвітло: " + Greenhouse_Light.state + ", CO2: " + Greenhouse_AirQ.state +
             "\nФаза: " + Greenhouse_Phase.state + ", автоматика: " + Greenhouse_AutoEnabled.state)
     } else if (txt == "/pump_on") {
         Greenhouse_Pump.sendCommand(ON)
-        tg.sendTelegram("Насос увімкнено (вузол сам вимкне за лімітом часу)")
+        tg.sendTelegram("%s", "Насос увімкнено (вузол сам вимкне за лімітом часу)")
     } else if (txt == "/pump_off") {
         Greenhouse_Pump.sendCommand(OFF)
-        tg.sendTelegram("Насос вимкнено")
+        tg.sendTelegram("%s", "Насос вимкнено")
     } else if (txt == "/stop") {
         Greenhouse_CmdEmergency.sendCommand("STOP")
-        tg.sendTelegram("Аварійну зупинку надіслано")
+        tg.sendTelegram("%s", "Аварійну зупинку надіслано")
     } else if (txt == "/reset") {
         Greenhouse_CmdReset.sendCommand("RESET")
-        tg.sendTelegram("Скидання аварії надіслано")
+        tg.sendTelegram("%s", "Скидання аварії надіслано")
     } else if (txt.startsWith("/phase ")) {
         val p = txt.substring(7)
         if (p == "seedling")        Greenhouse_Phase.postUpdate("Seedling")
         else if (p == "vegetative") Greenhouse_Phase.postUpdate("Vegetative")
         else if (p == "flowering")  Greenhouse_Phase.postUpdate("Flowering")
-        else tg.sendTelegram("Фази: seedling, vegetative, flowering")
+        else tg.sendTelegram("%s", "Фази: seedling, vegetative, flowering")
     } else if (txt == "/help") {
-        tg.sendTelegram("/status, /pump_on, /pump_off, /stop, /reset, /phase <seedling|vegetative|flowering>")
+        tg.sendTelegram("%s", "/status, /pump_on, /pump_off, /stop, /reset, /phase <seedling|vegetative|flowering>")
     }
 end
 
