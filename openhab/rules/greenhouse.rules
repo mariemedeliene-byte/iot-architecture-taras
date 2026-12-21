@@ -11,6 +11,14 @@ val Number SUPPLY_VOLTAGE_V    = 12.0      // напруга живлення а
 val Number RAIN_SKIP_MM        = 1.0       // не поливати, якщо прогноз опадів на найближчі 12 год >= 1 мм
 val Number ANOMALY_SIGMA       = 3.0       // поріг z-оцінки
 
+// Переклад назви фази для текстів Telegram (значення item лишається англійським)
+val Functions$Function1<String, String> phaseUa = [ String p |
+    if (p == "Seedling") "Розсада"
+    else if (p == "Vegetative") "Вегетація"
+    else if (p == "Flowering") "Цвітіння"
+    else p
+]
+
 // sendTelegram обробляє текст як String.format, тому текст передається аргументом "%s" (інакше "%" у повідомленні ламає правило).
 // Безпечне надсилання в Telegram: якщо бот не налаштовано (немає Thing), дія недоступна (null),
 // і без перевірки правило аварії обривалося б до блокування автоматики.
@@ -318,7 +326,7 @@ then
         tg.sendTelegram("%s", "Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
             "\nҐрунт: " + Greenhouse_SoilMoisture.state + ", " + Greenhouse_SoilTemp.state +
             "\nСвітло: " + Greenhouse_Light.state + ", CO2: " + Greenhouse_AirQ.state +
-            "\nФаза: " + Greenhouse_Phase.state + ", автоматика: " + Greenhouse_AutoEnabled.state)
+            "\nФаза: " + phaseUa.apply(Greenhouse_Phase.state.toString) + ", автоматика: " + Greenhouse_AutoEnabled.state)
     } else if (txt == "/pump_on") {
         Greenhouse_Pump.sendCommand(ON)
         tg.sendTelegram("%s", "Насос увімкнено (вузол сам вимкне за лімітом часу)")
@@ -338,9 +346,9 @@ then
         else if (arg == "flowering" || arg == "цвітіння")   ph = "Flowering"
         if (ph !== null) {
             Greenhouse_Phase.postUpdate(ph)
-            tg.sendTelegram("%s", "Фазу змінено на " + ph)
+            tg.sendTelegram("%s", "Фазу змінено на " + phaseUa.apply(ph))
         } else if (arg == "") {
-            tg.sendTelegram("%s", "Поточна фаза: " + Greenhouse_Phase.state +
+            tg.sendTelegram("%s", "Поточна фаза: " + phaseUa.apply(Greenhouse_Phase.state.toString) +
                 "\nОберіть: /phase_seedling, /phase_vegetative, /phase_flowering")
         } else {
             tg.sendTelegram("%s", "Невідома фаза: " + arg +
