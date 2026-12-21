@@ -69,7 +69,9 @@ Thing astro:sun:greenhouse "Сонце над теплицею" [ geolocation="5
 // ===================== Network binding: доступність пристроїв =====================
 // Автовиявлення: Settings -> Things -> + -> Network Binding -> Scan (Inbox).
 // Тут пристрій заданий вручну (IP резервується в DHCP-маршрутизатора).
-Thing network:pingdevice:esp32 "ESP32 gh01 (ping)" [ hostname="192.168.1.50", retry=3, timeout=2000, refreshInterval=15000 ]
+// Network binding: у стенді ESP32 працює в емуляторі Wokwi на цьому ПК, тому пінгується локальна адреса 127.0.0.1.
+// Для реальної плати вкажіть її IP у локальній мережі (наприклад, 192.168.1.50).
+Thing network:pingdevice:esp32 "ESP32 (емулятор Wokwi на цьому ПК)" [ hostname="127.0.0.1", retry=3, timeout=2000, refreshInterval=15000 ]
 Thing network:pingdevice:broker "MQTT-брокер (ping)" [ hostname="mosquitto.local", retry=3, timeout=2000, refreshInterval=30000 ]
 
 // ===================== Погода (OpenWeatherMap) =====================

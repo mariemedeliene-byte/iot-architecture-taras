@@ -49,7 +49,10 @@ Switch             Net_ESP32_Online     "ESP32 у мережі [%s]"            
 Number:Time        Net_ESP32_Latency    "Затримка ESP32 [%.0f %unit%]"       <network>     (gGreenhouse)                                                { channel="network:pingdevice:esp32:latency" }
 Switch             Net_Broker_Online    "MQTT-брокер у мережі [%s]"          <network>     (gGreenhouse)                  ["Status"]                    { channel="network:pingdevice:broker:online" }
 Number:Temperature Weather_Temp         "Зовнішня температура [%.1f %unit%]" <temperature> (gGreenhouse, gPersist)        ["Measurement","Temperature"] { channel="openweathermap:weather-and-forecast:api:local:current#temperature" }
-Number:Dimensionless Weather_RainProb   "Ймовірність опадів, 12 год [%.0f %unit%]" <rain>  (gGreenhouse, gPersist)       ["Measurement"]               { channel="openweathermap:weather-and-forecast:api:local:forecastHours12#precip-probability", unit="%" }
+Number:Length Weather_Rain03 "Опади за 3 год до +3 год [%.1f mm]" <rain> (gGreenhouse, gPersist) ["Measurement"] { channel="openweathermap:weather-and-forecast:api:local:forecastHours03#rain", unit="mm" }
+Number:Length Weather_Rain06 "Опади за 3 год до +6 год [%.1f mm]" <rain> (gGreenhouse, gPersist) ["Measurement"] { channel="openweathermap:weather-and-forecast:api:local:forecastHours06#rain", unit="mm" }
+Number:Length Weather_Rain09 "Опади за 3 год до +9 год [%.1f mm]" <rain> (gGreenhouse, gPersist) ["Measurement"] { channel="openweathermap:weather-and-forecast:api:local:forecastHours09#rain", unit="mm" }
+Number:Length Weather_Rain12 "Опади за 3 год до +12 год [%.1f mm]" <rain> (gGreenhouse, gPersist) ["Measurement"] { channel="openweathermap:weather-and-forecast:api:local:forecastHours12#rain", unit="mm" }
 
 // ===================== Telegram =====================
 String             Telegram_LastMessage "Telegram: останнє повідомлення [%s]"            { channel="telegram:telegramBot:gh:lastMessageText" }

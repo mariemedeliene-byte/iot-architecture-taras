@@ -8,7 +8,7 @@ import org.eclipse.xtext.xbase.lib.Functions
 // ---------- Параметри (за потреби змінюються тут) ----------
 val Number PUMP_FLOW_L_PER_MIN = 2.0       // продуктивність насоса, л/хв
 val Number SUPPLY_VOLTAGE_V    = 12.0      // напруга живлення актуаторів, В
-val Number RAIN_SKIP_PROB      = 60        // не поливати, якщо ймовірність опадів >= 60 %
+val Number RAIN_SKIP_MM        = 1.0       // не поливати, якщо прогноз опадів на найближчі 12 год >= 1 мм
 val Number ANOMALY_SIGMA       = 3.0       // поріг z-оцінки
 
 // sendTelegram обробляє текст як String.format, тому текст передається аргументом "%s" (інакше "%" у повідомленні ламає правило).
@@ -130,7 +130,7 @@ end
 
 // ===================== Прогноз потреби в поливі =====================
 // Поріг вологості ґрунту залежить від фази росту та температури; полив пропускається,
-// якщо в прогнозі погоди ймовірні опади, і не виконується вночі та за аварії.
+// якщо в прогнозі погоди очікуються опади (>= 1 мм за 12 год), і не виконується вночі та за аварії.
 rule "Greenhouse: прогнозований полив"
 when
     Time cron "0 0/10 * * * ?"
@@ -153,11 +153,18 @@ then
     val double soil = (Greenhouse_SoilMoisture.state as Number).doubleValue
     if (old !== null && ((old.state as Number).doubleValue - soil) > 10.0) threshold = threshold + 5.0
 
-    var double rainProb = 0.0
-    if (Weather_RainProb.state != NULL && Weather_RainProb.state != UNDEF) rainProb = (Weather_RainProb.state as Number).doubleValue
+    // Прогноз опадів: сума чотирьох 3-годинних кроків (мм) на найближчі 12 год. Канал ймовірності опадів у binding відсутній.
+    var double rainMm = 0.0
+    val rainItems = newArrayList(Weather_Rain03, Weather_Rain06, Weather_Rain09, Weather_Rain12)
+    for (ri : rainItems) {
+        if (ri.state instanceof QuantityType) {
+            val q = (ri.state as QuantityType<?>).toUnit("mm")
+            if (q !== null) rainMm = rainMm + q.doubleValue
+        }
+    }
     val boolean night = (Astro_SunElevation.state != NULL && (Astro_SunElevation.state as Number).doubleValue < -6)
 
-    if (soil < threshold && rainProb < RAIN_SKIP_PROB.doubleValue && !night) {
+    if (soil < threshold && rainMm < RAIN_SKIP_MM.doubleValue && !night) {
         // Тривалість поливу пропорційна дефіциту: 10 с на кожен відсоток, 20..90 с
         val int seconds = Math.max(20, Math.min(90, ((threshold - soil) * 10.0).intValue))
         logInfo("greenhouse", "Полив: ґрунт {} % < {} %, {} с", soil, threshold, seconds)
@@ -170,8 +177,8 @@ then
             sendTg.apply("Полив завершено: " + seconds + " с, ~" + String::format("%.2f", litres) + " л")
             irrigationTimer = null
         ])
-    } else if (soil < threshold && rainProb >= RAIN_SKIP_PROB.doubleValue) {
-        logInfo("greenhouse", "Полив пропущено: прогноз опадів {} %", rainProb)
+    } else if (soil < threshold && rainMm >= RAIN_SKIP_MM.doubleValue) {
+        logInfo("greenhouse", "Полив пропущено: прогноз опадів {} мм за 12 год", rainMm)
     }
 end
 
@@ -234,8 +241,8 @@ then
             if (avg !== null && sd !== null) {
                 val double sigma = Math.max((sd as Number).doubleValue, 0.5)      // нижня межа, щоб уникнути ділення на ~0
                 val double z = ((item.state as Number).doubleValue - (avg as Number).doubleValue) / sigma
-                if (Math.abs(z) > ANOMALY_SIGMA.doubleValue && (now.millis - lastAnomalyAlert) > 1800000) {
-                    lastAnomalyAlert = now.millis
+                if (Math.abs(z) > ANOMALY_SIGMA.doubleValue && (now.toInstant.toEpochMilli - lastAnomalyAlert) > 1800000) {
+                    lastAnomalyAlert = now.toInstant.toEpochMilli
                     val msg = "Аномалія: " + item.label + " = " + item.state + " (z=" + String::format("%.1f", z) + ")"
                     logWarn("greenhouse", msg)
                     sendTg.apply(msg)
@@ -294,7 +301,18 @@ rule "Greenhouse: команди Telegram"
 when
     Item Telegram_LastMessage received update
 then
-    val txt = Telegram_LastMessage.state.toString.trim.toLowerCase
+    // Нормалізація: нижній регістр, без суфікса @імя_бота, подвійні пробіли стиснуто
+    var String txt = Telegram_LastMessage.state.toString.trim.toLowerCase
+    txt = txt.replaceAll("@[a-z0-9_]+", "").replaceAll("\\s+", " ").trim
+    // /phase_flowering (клікабельний варіант без пробілу) і /phase flowering -> команда + аргумент
+    var String arg = ""
+    if (txt.startsWith("/phase_")) {
+        arg = txt.substring(7)
+        txt = "/phase"
+    } else if (txt.startsWith("/phase ")) {
+        arg = txt.substring(7).trim
+        txt = "/phase"
+    }
     val tg = getActions("telegram", "telegram:telegramBot:gh")
     if (txt == "/status") {
         tg.sendTelegram("%s", "Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
@@ -313,14 +331,25 @@ then
     } else if (txt == "/reset") {
         Greenhouse_CmdReset.sendCommand("RESET")
         tg.sendTelegram("%s", "Скидання аварії надіслано")
-    } else if (txt.startsWith("/phase ")) {
-        val p = txt.substring(7)
-        if (p == "seedling")        Greenhouse_Phase.postUpdate("Seedling")
-        else if (p == "vegetative") Greenhouse_Phase.postUpdate("Vegetative")
-        else if (p == "flowering")  Greenhouse_Phase.postUpdate("Flowering")
-        else tg.sendTelegram("%s", "Фази: seedling, vegetative, flowering")
+    } else if (txt == "/phase") {
+        var String ph = null
+        if (arg == "seedling" || arg == "розсада")         ph = "Seedling"
+        else if (arg == "vegetative" || arg == "вегетація") ph = "Vegetative"
+        else if (arg == "flowering" || arg == "цвітіння")   ph = "Flowering"
+        if (ph !== null) {
+            Greenhouse_Phase.postUpdate(ph)
+            tg.sendTelegram("%s", "Фазу змінено на " + ph)
+        } else if (arg == "") {
+            tg.sendTelegram("%s", "Поточна фаза: " + Greenhouse_Phase.state +
+                "\nОберіть: /phase_seedling, /phase_vegetative, /phase_flowering")
+        } else {
+            tg.sendTelegram("%s", "Невідома фаза: " + arg +
+                "\nДоступні: /phase_seedling, /phase_vegetative, /phase_flowering")
+        }
     } else if (txt == "/help") {
-        tg.sendTelegram("%s", "/status, /pump_on, /pump_off, /stop, /reset, /phase <seedling|vegetative|flowering>")
+        tg.sendTelegram("%s", "/status, /pump_on, /pump_off, /stop, /reset, /phase (без аргументу - поточна фаза), " +
+            "/phase seedling|vegetative|flowering (або розсада|вегетація|цвітіння), " +
+            "/phase_seedling, /phase_vegetative, /phase_flowering")
     }
 end
 

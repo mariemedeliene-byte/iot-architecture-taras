@@ -102,7 +102,7 @@
               "component": "dummy",
               "config": {
                 "name": "Імовірність дощу",
-                "item": "Weather_RainProb",
+                "item": "Weather_Rain03",
                 "col": 7.0,
                 "row": 3.0,
                 "sizeX": 2.0,

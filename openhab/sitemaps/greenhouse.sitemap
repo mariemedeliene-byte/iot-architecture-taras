@@ -28,7 +28,10 @@ sitemap greenhouse label="Розумна теплиця" {
         Text item=Greenhouse_EnergyToday
         Text item=Greenhouse_ClimateTarget
         Text item=Weather_Temp
-        Text item=Weather_RainProb
+        Text item=Weather_Rain03
+        Text item=Weather_Rain06
+        Text item=Weather_Rain09
+        Text item=Weather_Rain12
         Text item=Astro_SunRise
         Text item=Astro_SunSet
         Chart item=Greenhouse_AirTemp period=D refresh=60000
