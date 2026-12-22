@@ -15,14 +15,19 @@
       "id": "dht",
       "top": -110,
       "left": 120,
-      "attrs": {}
+      "attrs": {
+        "temperature": "24",
+        "humidity": "62"
+      }
     },
     {
       "type": "wokwi-ds18b20",
       "id": "ds",
       "top": -110,
       "left": 220,
-      "attrs": {}
+      "attrs": {
+        "temperature": "19.5"
+      }
     },
     {
       "type": "wokwi-potentiometer",
@@ -30,7 +35,8 @@
       "top": -110,
       "left": 420,
       "attrs": {
-        "label": "soil (емність. датчик)"
+        "label": "soil (емність. датчик)",
+        "value": "480"
       }
     },
     {
@@ -39,7 +45,8 @@
       "top": -110,
       "left": 520,
       "attrs": {
-        "label": "MQ-135 (імітація)"
+        "label": "MQ-135 (імітація)",
+        "value": "400"
       }
     },
     {
@@ -48,7 +55,8 @@
       "top": 110,
       "left": 420,
       "attrs": {
-        "label": "тиск насоса"
+        "label": "тиск насоса",
+        "value": "500"
       }
     },
     {
@@ -57,7 +65,8 @@
       "top": 110,
       "left": 520,
       "attrs": {
-        "label": "струм"
+        "label": "струм",
+        "value": "0"
       }
     },
     {
@@ -66,7 +75,8 @@
       "top": 110,
       "left": 620,
       "attrs": {
-        "label": "положення вікна"
+        "label": "положення вікна",
+        "value": "0"
       }
     },
     {

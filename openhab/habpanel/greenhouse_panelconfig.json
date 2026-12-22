@@ -29,7 +29,8 @@
                 "col": 1.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -40,7 +41,8 @@
                 "col": 3.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -51,7 +53,8 @@
                 "col": 5.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -62,7 +65,8 @@
                 "col": 7.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -73,7 +77,8 @@
                 "col": 1.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -84,7 +89,8 @@
                 "col": 3.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -95,18 +101,20 @@
                 "col": 5.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
               "component": "dummy",
               "config": {
-                "name": "Імовірність дощу",
+                "name": "Опади за 3 год",
                 "item": "Weather_Rain03",
                 "col": 7.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -119,10 +127,10 @@
                 "sizeX": 8.0,
                 "sizeY": 3.0,
                 "service": "influxdb",
-                "period": "D",
-                "charttype": "line",
-                "refresh": 300.0,
-                "showlegend": true
+                "period": "h",
+                "charttype": "default",
+                "refresh": 60,
+                "showlegend": false
               }
             }
           ]
@@ -144,7 +152,8 @@
                 "col": 1.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -155,7 +164,8 @@
                 "col": 3.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -166,7 +176,8 @@
                 "col": 5.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -177,7 +188,8 @@
                 "col": 7.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -199,7 +211,8 @@
                 "col": 3.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -210,7 +223,8 @@
                 "col": 5.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -221,7 +235,8 @@
                 "col": 7.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             }
           ]
@@ -347,40 +362,44 @@
                 "col": 1.0,
                 "row": 1.0,
                 "sizeX": 6.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
               "component": "dummy",
               "config": {
-                "name": "Статус вузла",
+                "name": "Вузол ESP32 (MQTT)",
                 "item": "Greenhouse_NodeStatus",
                 "col": 7.0,
                 "row": 1.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
               "component": "dummy",
               "config": {
-                "name": "ESP32 online",
-                "item": "Net_ESP32_Online",
+                "name": "Час роботи вузла",
+                "item": "Diag_Uptime",
                 "col": 1.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
               "component": "dummy",
               "config": {
-                "name": "Broker online",
+                "name": "Брокер (ping)",
                 "item": "Net_Broker_Online",
                 "col": 3.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -391,7 +410,8 @@
                 "col": 5.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -402,7 +422,8 @@
                 "col": 7.0,
                 "row": 3.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -413,7 +434,8 @@
                 "col": 1.0,
                 "row": 5.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {
@@ -424,7 +446,8 @@
                 "col": 3.0,
                 "row": 5.0,
                 "sizeX": 2.0,
-                "sizeY": 2.0
+                "sizeY": 2.0,
+                "useserverformat": true
               }
             },
             {

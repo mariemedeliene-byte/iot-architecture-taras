@@ -315,10 +315,12 @@ then
     }
     val tg = getActions("telegram", "telegram:telegramBot:gh")
     if (txt == "/status") {
-        tg.sendTelegram("%s", "Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
+        val String report = "Повітря: " + Greenhouse_AirTemp.state + ", " + Greenhouse_AirHum.state +
             "\nҐрунт: " + Greenhouse_SoilMoisture.state + ", " + Greenhouse_SoilTemp.state +
             "\nСвітло: " + Greenhouse_Light.state + ", CO2: " + Greenhouse_AirQ.state +
-            "\nФаза: " + Greenhouse_Phase.state + ", автоматика: " + Greenhouse_AutoEnabled.state)
+            "\nФаза: " + Greenhouse_Phase.state + ", автоматика: " + Greenhouse_AutoEnabled.state
+        // датчик без показань (наприклад, BH1750 у Wokwi) не повинен виводитись як UNDEF/NULL
+        tg.sendTelegram("%s", report.replace("UNDEF", "немає даних").replace("NULL", "немає даних"))
     } else if (txt == "/pump_on") {
         Greenhouse_Pump.sendCommand(ON)
         tg.sendTelegram("%s", "Насос увімкнено (вузол сам вимкне за лімітом часу)")

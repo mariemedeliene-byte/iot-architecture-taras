@@ -13,7 +13,7 @@
 Без matplotlib лист надсилається без картинки.
 Фото рослин у проєкті немає (камери в теплиці немає), тому замість нього - графік показників.
 """
-import argparse, csv, io, json, os, smtplib, ssl, sys, urllib.request
+import argparse, base64, csv, html as html_mod, io, json, os, smtplib, ssl, sys, urllib.request
 from datetime import datetime
 from email.message import EmailMessage
 from email.utils import make_msgid
@@ -60,11 +60,11 @@ def flux(url, org, token, query):
 
 def series(url, org, bucket, token, meas, hours):
     q = ('from(bucket:"%s") |> range(start:-%dh) |> filter(fn:(r)=>r._measurement=="%s" and r._field=="value")'
-         ' |> aggregateWindow(every:10m, fn:mean, createEmpty:false)' % (bucket, hours, meas))
+         ' |> aggregateWindow(every:%s, fn:mean, createEmpty:false)' % (bucket, hours, meas, "1m" if hours <= 3 else "10m"))
     pts = []
     for r in flux(url, org, token, q):
         try:
-            pts.append((datetime.fromisoformat(r["_time"].replace("Z", "+00:00")), float(r["_value"])))
+            pts.append((datetime.fromisoformat(r["_time"].replace("Z", "+00:00")).astimezone().replace(tzinfo=None), float(r["_value"])))
         except (ValueError, KeyError):
             pass
     return pts
@@ -121,23 +121,29 @@ def main():
         else:
             rows.append("<tr><td>%s</td><td colspan=4>немає даних за період</td></tr>" % name)
 
-    # кількість аварійних повідомлень за період
+    # аварії за період: лише повідомлення EMERGENCY (WARNING та OK аваріями не рахуються)
     alarms = flux(url, org, token,
-                  'from(bucket:"%s") |> range(start:-%dh) |> filter(fn:(r)=>r._measurement=="Greenhouse_Alarm") |> count()'
-                  % (bucket, a.hours)) if True else []
-    n_alarm = sum(int(float(r["_value"])) for r in alarms) if alarms else 0
+                  'from(bucket:"%s") |> range(start:-%dh) |> filter(fn:(r)=>r._measurement=="Greenhouse_Alarm" and r._field=="value")'
+                  ' |> filter(fn:(r)=>r._value =~ /^EMERGENCY/)' % (bucket, a.hours))
+    alarms.sort(key=lambda r: r["_time"])
+    n_alarm = len(alarms)
+    alarm_list = "".join(
+        "<li>%s: %s</li>" % (datetime.fromisoformat(r["_time"].replace("Z", "+00:00")).astimezone().strftime("%d.%m %H:%M:%S"),
+                            html_mod.escape(r["_value"])) for r in alarms[-5:])
 
     chart = build_chart(data, a.hours)
     cid = make_msgid(domain="greenhouse")
     now = datetime.now().strftime("%d.%m.%Y %H:%M")
     html = ("<html><body style='font-family:Arial'><h2>Звіт розумної теплиці</h2>"
-            "<p>Період: останні %d год. Сформовано %s.</p>"
+            "<p>Період (годин до моменту формування): %d. Сформовано %s.</p>"
             "<table border=1 cellpadding=5 cellspacing=0><tr><th>Показник</th><th>Мін</th><th>Макс</th><th>Середнє</th><th>Од.</th></tr>%s</table>"
-            "<p>Аварійних повідомлень за період: <b>%d</b>.</p>%s"
+            "<p>Аварійних повідомлень за період: <b>%d</b>.</p><ul>%s</ul>%s"
             "<p style='color:#777;font-size:12px'>Фото рослин не додано: камери в теплиці немає, замість нього показано графік показників.</p>"
-            "</body></html>") % (a.hours, now, "".join(rows), n_alarm,
+            "</body></html>") % (a.hours, now, "".join(rows), n_alarm, alarm_list,
                                  "<img src='cid:%s' width='640'>" % cid[1:-1] if chart else "")
-    io.open(a.out, "w", encoding="utf-8").write(html)
+    # у збереженому файлі графік вбудовано як data URI (cid: працює лише всередині листа)
+    preview = html.replace("cid:" + cid[1:-1], "data:image/png;base64," + base64.b64encode(chart).decode()) if chart else html
+    io.open(a.out, "w", encoding="utf-8").write("<meta charset='utf-8'>" + preview)
     print("HTML збережено:", a.out, "| графік:", "є" if chart else "немає (встановіть matplotlib)")
 
     if a.dry_run:

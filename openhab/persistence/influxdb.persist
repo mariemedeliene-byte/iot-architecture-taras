@@ -9,4 +9,6 @@ Items {
     gPersist* : strategy = everyChange, everyMinute, restoreOnStartup
     // Налаштування, які мають переживати перезапуск
     Greenhouse_Phase, Greenhouse_AutoEnabled : strategy = everyChange, restoreOnStartup
+    // Аварійні повідомлення: лише при зміні (для підрахунку у email-звіті)
+    Greenhouse_Alarm : strategy = everyChange
 }

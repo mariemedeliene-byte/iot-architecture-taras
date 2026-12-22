@@ -496,6 +496,11 @@ void publishAll() {
            WiFi.RSSI(), (unsigned)ESP.getFreeHeap(), (unsigned long)(millis() / 1000),
            faultySensors(), emergencyLatched ? "true" : "false");
   mqtt.publish(T_DIAG, diag);
+  // Показання в Serial Monitor (nan - датчик у відмові або відсутній)
+  Serial.printf("[SENS] T=%.1f C, H=%.0f %%, ґрунт %.0f %%, CO2 %.0f ppm, t ґрунту %.1f C | вентилятор %u %%, вікно %u %%, нагрівач %s\n",
+                rAirT.valid ? rAirT.value : NAN, rAirH.valid ? rAirH.value : NAN, rSoil.valid ? rSoil.value : NAN,
+                rAirQ.valid ? rAirQ.value : NAN, rSoilT.valid ? rSoilT.value : NAN,
+                act.fanPct, act.windowTargetPct, act.heater ? "ON" : "OFF");
 }
 
 void onMessage(char* topic, byte* payload, unsigned int len) {
